@@ -14,6 +14,7 @@ class PaymentDocument {
     
     // Field baru sesuai form & view gambar
     jenis_dokumen = '',
+    jenis_tagihan = '',
     perihal = '',
     tanggal_dokumen = null,
     tanggal_diterima = new Date().toISOString().split('T')[0],
@@ -28,8 +29,11 @@ class PaymentDocument {
     status = 'menunggu_verifikasi',
     catatan_revisi = '',
     catatan_verifikasi = '',
+    catatan_perbaikan = '',
     tanggal_verifikasi = null,
     verified_by_name = null,
+    verified_by_unit = null,
+    verified_by_role = null,
     attachments = [],
     created_at = new Date().toISOString(),
     updated_at = new Date().toISOString(),
@@ -45,6 +49,7 @@ class PaymentDocument {
     this.tanggal_pengajuan = tanggal_pengajuan;
 
     this.jenis_dokumen = jenis_dokumen;
+    this.jenis_tagihan = jenis_tagihan;
     this.perihal = perihal;
     this.tanggal_dokumen = tanggal_dokumen;
     this.tanggal_diterima = tanggal_diterima;
@@ -59,8 +64,11 @@ class PaymentDocument {
     this.official_docs_data = official_docs_data || {};
     this.catatan_revisi = catatan_revisi;
     this.catatan_verifikasi = catatan_verifikasi;
+    this.catatan_perbaikan = catatan_perbaikan;
     this.tanggal_verifikasi = tanggal_verifikasi;
     this.verified_by_name = verified_by_name;
+    this.verified_by_unit = verified_by_unit;
+    this.verified_by_role = verified_by_role;
     this.attachments = attachments;
     this.created_at = created_at;
     this.updated_at = updated_at;

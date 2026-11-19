@@ -55,8 +55,8 @@ export const AlertDialog: React.FC<AlertDialogProps> = ({
   const currentVariant = getVariantStyles();
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border border-slate-200/90 transform transition-all">
+    <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm animate-in fade-in duration-200">
+      <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 border border-slate-200/90 transform transition-all">
         <div className="flex items-start gap-4">
           <div className={`p-3 rounded-2xl border shrink-0 ${currentVariant.iconBg}`}>
             {currentVariant.icon}

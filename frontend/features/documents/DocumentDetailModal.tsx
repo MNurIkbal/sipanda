@@ -359,6 +359,7 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
         : document.status !== "draft" && document.status !== "submit_dokumen"
         ? formatDateTimeID(document.updated_at || document.created_at)
         : null,
+      userName: reviewLog?.user_name || null,
     },
     ...(hasEverBeenRejected
       ? [
@@ -401,6 +402,7 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
                 : reviewLog?.created_at
                 ? formatDateTimeID(reviewLog.created_at)
                 : null,
+            userName: reviewLog?.user_name || null,
           },
         ]
       : []),
@@ -494,7 +496,7 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
                   {/* Row 1 */}
                   <div>
                     <span className="text-[11px] font-semibold text-slate-400 tracking-wider uppercase block mb-1">
-                      JENIS DOKUMEN
+                      JENIS PEMBAYARAN
                     </span>
                     <span className="font-semibold text-slate-800 text-sm">
                       {document.jenis_dokumen || document.kategori || "-"}
@@ -1123,6 +1125,14 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
                               {step.date}
                             </p>
                           )}
+                          {(step as any).userName && (
+                            <p className="text-[10px] text-slate-600 font-semibold mt-0.5 flex items-center gap-1">
+                              <span className="text-slate-400 font-normal">Oleh:</span>
+                              <span className="text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-100">
+                                {(step as any).userName}
+                              </span>
+                            </p>
+                          )}
                         </div>
                       </div>
                     );
@@ -1222,12 +1232,12 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
                             </span>
                           </div>
                           {document.catatan_revisi ? (
-                            <p className="text-[11px] text-rose-700 mt-1.5 leading-relaxed bg-rose-50/50 p-2.5 rounded-lg border border-rose-100">
+                            <div className="text-[11px] text-rose-700 mt-1.5 leading-relaxed bg-rose-50/50 p-2.5 rounded-lg border border-rose-100 whitespace-pre-line">
                               {document.catatan_revisi}
                               <span className="block text-[10px] text-rose-500 font-semibold mt-1">
                                 Catatan dari Biro 01
                               </span>
-                            </p>
+                            </div>
                           ) : null}
                         </div>
                       )}

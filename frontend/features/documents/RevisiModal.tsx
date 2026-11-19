@@ -35,7 +35,7 @@ export const RevisiModal: React.FC<RevisiModalProps> = ({
   onSubmitRevisi,
   loading,
 }) => {
-  const [catatanPerbaikan, setCatatanPerbaikan] = useState("");
+  const [catatanPerbaikan, setCatatanPerbaikan] = useState(document.catatan_perbaikan || "");
   
   // Dokumen perbaikan dinamis (Jenis, Nomor, Tanggal, File)
   const [supportingDocs, setSupportingDocs] = useState<RevisiSupportingDocItem[]>([
@@ -234,19 +234,18 @@ export const RevisiModal: React.FC<RevisiModalProps> = ({
               <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
               <span>Catatan Revisi dari Verifikator Biro 01:</span>
             </div>
-            <p className="text-xs font-semibold text-rose-800 pl-6 leading-relaxed bg-white/70 p-3 rounded-lg border border-rose-200/70 mt-1.5">
+            <div className="text-xs font-semibold text-rose-800 leading-relaxed bg-white/70 p-3 rounded-lg border border-rose-200/70 mt-1.5 whitespace-pre-line">
               {document.catatan_revisi || "Mohon perbaiki dan lengkapi berkas yang diminta."}
-            </p>
+            </div>
           </div>
 
           {/* Textarea Catatan Perbaikan PPK */}
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <label className="font-extrabold text-slate-800 text-xs flex items-center gap-1.5">
-                <span>Penjelasan Catatan Perbaikan PPK</span>
-                <span className="text-rose-500 font-bold">*Wajib Diisi</span>
+                <span>Penjelasan Catatan Perbaikan PPK (Opsional)</span>
               </label>
-              <span className="text-[10px] text-slate-400 font-medium">Minimal 5 karakter</span>
+              <span className="text-[10px] text-slate-400 font-medium">Opsional</span>
             </div>
             <textarea
               rows={3}

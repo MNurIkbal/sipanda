@@ -1,4 +1,5 @@
 const documentRepository = require('../repositories/document.repository');
+const userRepository = require('../repositories/user.repository');
 const auditService = require('./audit.service');
 const { getLegendForStatus } = require('../utils/status.util');
 
@@ -26,6 +27,7 @@ class DocumentService {
       user_role,
       user_id,
       jenis_dokumen,
+      jenis_tagihan,
       perihal,
       tanggal_dokumen,
       tanggal_diterima,
@@ -84,6 +86,7 @@ class DocumentService {
       unit_kerja: unit_kerja || 'PPK Kegiatan Operasional',
       nilai_pembayaran: Number(nilai_pembayaran) || 0,
       jenis_dokumen: jenis_dokumen || '',
+      jenis_tagihan: data.jenis_tagihan || jenis_tagihan || '',
       perihal: perihal || '',
       tanggal_dokumen: tanggal_dokumen || null,
       tanggal_diterima: tanggal_diterima || new Date(),
@@ -108,9 +111,24 @@ class DocumentService {
     return newDoc;
   }
 
-  async verifyDocument(id, { action, pesan, verifier_name, verifier_role, verifier_id }) {
+  async verifyDocument(id, { action, pesan, verifier_name, verifier_role, verifier_id, passphrase }) {
     const doc = await documentRepository.findById(id);
     if (!doc) throw new Error('Dokumen tidak ditemukan!');
+
+    // Validasi Passphrase Biro 01 jika disediakan id verifikator atau dicari dari akun biro_01
+    if (verifier_id || verifier_role === 'biro_01') {
+      let verifierUser = null;
+      if (verifier_id) {
+        verifierUser = await userRepository.findById(verifier_id);
+      }
+      if (!verifierUser && verifier_name) {
+        verifierUser = await userRepository.findByEmail(verifier_name);
+      }
+      const validPassphrase = verifierUser?.passphrase || '123456';
+      if (!passphrase || String(passphrase).trim() !== String(validPassphrase).trim()) {
+        throw new Error('Passphrase Biro 01 yang dimasukkan tidak valid atau salah!');
+      }
+    }
 
     const prevStatus = doc.status;
 
@@ -137,15 +155,13 @@ class DocumentService {
 
       return updated;
     } else if (action === 'reject') {
-      if (!pesan || pesan.trim() === '') {
-        throw new Error('Pesan alasan penolakan wajib diisi!');
-      }
+      const rejectNote = pesan && pesan.trim() !== '' ? pesan.trim() : 'Dokumen belum memenuhi kelengkapan berkas dan dikembalikan.';
 
       const updated = await documentRepository.update(id, {
         status: 'dikembalikan',
         legend_status: 'Ditolak',
         legend_color: 'red',
-        catatan_revisi: pesan,
+        catatan_revisi: rejectNote,
         catatan_verifikasi: 'Ditolak oleh Biro 01',
         tanggal_verifikasi: new Date(),
         verified_by_id: verifier_id ? parseInt(verifier_id) : null,
@@ -157,7 +173,7 @@ class DocumentService {
         user_name: verifier_name || 'Biro 01 Keuangan',
         user_role: verifier_role || 'biro_01',
         action: 'VERIFY_REJECT',
-        description: `Menolak dokumen ${doc.nomor_surat}. Status: Ditolak. Alasan: ${pesan}`,
+        description: `Menolak dokumen ${doc.nomor_surat}. Status: Ditolak. Alasan: ${rejectNote}`,
         previous_status: prevStatus,
         new_status: 'dikembalikan',
       });
@@ -228,6 +244,7 @@ class DocumentService {
       legend_status: 'Pengajuan Ulang',
       legend_color: 'orange',
       catatan_revisi: null,
+      catatan_perbaikan: catatan_perbaikan ? String(catatan_perbaikan).trim() : doc.catatan_perbaikan,
     };
 
     if (nilai_pembayaran) {
@@ -424,6 +441,7 @@ class DocumentService {
     const {
       nomor_surat,
       jenis_dokumen,
+      jenis_tagihan,
       perihal,
       tanggal_dokumen,
       tanggal_diterima,
@@ -440,6 +458,10 @@ class DocumentService {
     const updatePayload = {};
     if (nomor_surat) updatePayload.nomor_surat = nomor_surat.trim();
     if (jenis_dokumen) updatePayload.jenis_dokumen = jenis_dokumen.trim();
+    if (jenis_tagihan) updatePayload.jenis_tagihan = jenis_tagihan.trim();
+    if (bodyData.kategori_pengadaan || bodyData.kategori) {
+      updatePayload.kategori = (bodyData.kategori_pengadaan || bodyData.kategori).trim();
+    }
     if (perihal) {
       updatePayload.perihal = perihal.trim();
       updatePayload.nama_kegiatan = perihal.trim();

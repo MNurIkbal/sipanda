@@ -306,7 +306,7 @@ export const ReportView: React.FC<ReportViewProps> = ({
                 <th style="width: 40px;">No.</th>
                 <th>Nomor Surat</th>
                 <th>Tanggal Pengajuan</th>
-                <th>Jenis Dokumen</th>
+                <th>Jenis Pembayaran</th>
                 <th>Uraian / Perihal Belanja</th>
                 <th>Nama PPK</th>
                 <th>Unit Kerja</th>
@@ -544,7 +544,7 @@ export const ReportView: React.FC<ReportViewProps> = ({
                 <th style="width: 25px; text-align: center;">No.</th>
                 <th>Nomor Surat</th>
                 <th>Tanggal Pengajuan</th>
-                <th>Jenis Dokumen / Perihal</th>
+                <th>Jenis Pembayaran / Perihal</th>
                 <th>PPK / Unit Kerja</th>
                 <th style="text-align: right;">Nilai Pembayaran</th>
                 <th style="text-align: center;">Status Berkas</th>
@@ -773,7 +773,7 @@ export const ReportView: React.FC<ReportViewProps> = ({
               <tr className="bg-slate-100/90 border-b border-slate-200 text-slate-700 uppercase tracking-wider font-black text-[11px]">
                 <th className="px-3.5 py-2.5 text-center w-12">No.</th>
                 <th className="px-4 py-2.5">Nomor Surat / Tanggal</th>
-                <th className="px-4 py-2.5">Jenis Dokumen / Perihal</th>
+                <th className="px-4 py-2.5">Jenis Pembayaran / Perihal</th>
                 <th className="px-4 py-2.5">PPK / Unit Kerja</th>
                 <th className="px-5 py-3.5 text-right">Nilai Pembayaran</th>
                 <th className="px-5 py-3.5 text-center">Status</th>

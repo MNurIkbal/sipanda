@@ -62,6 +62,8 @@ class DocumentRepository {
       SELECT 
         d.*,
         u.full_name as verified_by_name,
+        u.unit_kerja as verified_by_unit,
+        u.role as verified_by_role,
         COALESCE(
           json_agg(
             json_build_object(
@@ -86,7 +88,7 @@ class DocumentRepository {
       LEFT JOIN users u ON d.verified_by_id = u.id
       LEFT JOIN document_attachments a ON d.id = a.document_id
       ${baseWhere}
-      GROUP BY d.id, u.full_name
+      GROUP BY d.id, u.full_name, u.unit_kerja, u.role
       ORDER BY d.id DESC
     `;
 
@@ -125,6 +127,8 @@ class DocumentRepository {
       SELECT 
         d.*,
         u.full_name as verified_by_name,
+        u.unit_kerja as verified_by_unit,
+        u.role as verified_by_role,
         COALESCE(
           json_agg(
             json_build_object(
@@ -149,7 +153,7 @@ class DocumentRepository {
       LEFT JOIN users u ON d.verified_by_id = u.id
       LEFT JOIN document_attachments a ON d.id = a.document_id
       WHERE d.id = $1
-      GROUP BY d.id, u.full_name
+      GROUP BY d.id, u.full_name, u.unit_kerja, u.role
     `;
 
     const res = await db.query(query, [id]);
@@ -176,9 +180,9 @@ class DocumentRepository {
           nomor_surat, nomor_agenda, nama_kegiatan, kategori,
           ppk_name, unit_kerja, nilai_pembayaran, status,
           legend_status, legend_color, created_by_id,
-          jenis_dokumen, perihal, tanggal_dokumen, tanggal_diterima,
+          jenis_dokumen, jenis_tagihan, perihal, tanggal_dokumen, tanggal_diterima,
           pihak_eksternal, keterangan
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
         RETURNING *
       `;
 
@@ -195,6 +199,7 @@ class DocumentRepository {
         'amber',
         docData.created_by_id || null,
         docData.jenis_dokumen || '',
+        docData.jenis_tagihan || '',
         docData.perihal || '',
         docData.tanggal_dokumen || null,
         docData.tanggal_diterima || new Date(),
@@ -263,11 +268,13 @@ class DocumentRepository {
       'status',
       'catatan_revisi',
       'catatan_verifikasi',
+      'catatan_perbaikan',
       'tanggal_verifikasi',
       'verified_by_id',
       'legend_status',
       'legend_color',
       'jenis_dokumen',
+      'jenis_tagihan',
       'perihal',
       'tanggal_dokumen',
       'tanggal_diterima',

@@ -19,6 +19,7 @@ export interface SupportingDocumentInput {
 export interface DocumentFormInput {
   nomor_surat: string;
   jenis_dokumen: string;
+  jenis_tagihan: string;
   kategori_pengadaan?: string;
   perihal: string;
   tanggal_dokumen: string;
@@ -44,6 +45,8 @@ export interface SupportingDocItemError {
 export interface DocumentValidationError {
   nomor_surat?: string;
   jenis_dokumen?: string;
+  jenis_tagihan?: string;
+  kategori_pengadaan?: string;
   perihal?: string;
   tanggal_dokumen?: string;
   tanggal_diterima?: string;
@@ -82,10 +85,18 @@ export const documentValidationSchema = {
   // Aturan Validasi Jenis Dokumen (Wajib)
   validateJenisDokumen: (jenisDokumen: string): string | null => {
     if (!jenisDokumen || !jenisDokumen.trim()) {
-      return "Jenis Dokumen wajib dipilih atau diisi!";
+      return "Jenis Pembayaran wajib dipilih atau diisi!";
     }
     if (jenisDokumen.trim().length > 100) {
-      return "Jenis Dokumen maksimal 100 karakter!";
+      return "Jenis Pembayaran maksimal 100 karakter!";
+    }
+    return null;
+  },
+
+  // Aturan Validasi Jenis Tagihan (Wajib)
+  validateJenisTagihan: (jenisTagihan: string): string | null => {
+    if (!jenisTagihan || !jenisTagihan.trim()) {
+      return "Jenis Tagihan wajib dipilih!";
     }
     return null;
   },
@@ -100,6 +111,14 @@ export const documentValidationSchema = {
     }
     if (perihal.length > 255) {
       return "Perihal maksimal 255 karakter!";
+    }
+    return null;
+  },
+
+  // Aturan Validasi Kategori Pengadaan (Wajib)
+  validateKategoriPengadaan: (kategori?: string): string | null => {
+    if (!kategori || !kategori.trim()) {
+      return "Kategori wajib dipilih!";
     }
     return null;
   },
@@ -192,6 +211,25 @@ export const documentValidationSchema = {
   ): { summaryError: string | null; itemErrors: Record<string, SupportingDocItemError> } => {
     const itemErrors: Record<string, SupportingDocItemError> = {};
 
+    // Hitung dokumen pendukung yang memiliki berkas (berkas baru yang diunggah atau berkas lama di database)
+    const uploadedDocs = (docs || []).filter(
+      (doc) => Boolean(doc.file || doc.existing_file_name || doc.existing_file_path)
+    );
+
+    // Validasi Minimal 1 Dokumen Pendukung Wajib Diunggah
+    if (requireAtLeastOne && uploadedDocs.length === 0) {
+      if (docs && docs.length > 0) {
+        itemErrors[docs[0].id] = {
+          ...(itemErrors[docs[0].id] || {}),
+          file: "Wajib mengunggah minimal 1 berkas dokumen pendukung!",
+        };
+      }
+      return {
+        summaryError: "Minimal 1 berkas dokumen pendukung wajib diunggah!",
+        itemErrors,
+      };
+    }
+
     if (!docs || docs.length === 0) {
       return {
         summaryError: null,
@@ -245,6 +283,12 @@ export const documentValidationSchema = {
     const jenisDokumenErr = documentValidationSchema.validateJenisDokumen(data.jenis_dokumen);
     if (jenisDokumenErr) errors.jenis_dokumen = jenisDokumenErr;
 
+    const jenisTagihanErr = documentValidationSchema.validateJenisTagihan(data.jenis_tagihan);
+    if (jenisTagihanErr) errors.jenis_tagihan = jenisTagihanErr;
+
+    const kategoriErr = documentValidationSchema.validateKategoriPengadaan(data.kategori_pengadaan);
+    if (kategoriErr) errors.kategori_pengadaan = kategoriErr;
+
     const perihalErr = documentValidationSchema.validatePerihal(data.perihal);
     if (perihalErr) errors.perihal = perihalErr;
 
@@ -266,16 +310,12 @@ export const documentValidationSchema = {
     const ketErr = documentValidationSchema.validateKeterangan(data.keterangan);
     if (ketErr) errors.keterangan = ketErr;
 
-    // Jika status dokumen ditolak (dikembalikan / revisi), Penjelasan Catatan Perbaikan PPK wajib diisi minimal 5 karakter
-    if (data.is_rejected) {
-      if (!data.catatan_perbaikan || !data.catatan_perbaikan.trim()) {
-        errors.catatan_perbaikan = "Penjelasan Catatan Perbaikan PPK wajib diisi jika dokumen direvisi/ditolak!";
-      } else if (data.catatan_perbaikan.trim().length < 5) {
-        errors.catatan_perbaikan = "Penjelasan Catatan Perbaikan PPK minimal 5 karakter!";
-      }
+    // Penjelasan Catatan Perbaikan PPK bersifat opsional (tidak wajib)
+    if (data.is_rejected && data.catatan_perbaikan && data.catatan_perbaikan.trim().length > 0 && data.catatan_perbaikan.trim().length < 3) {
+      errors.catatan_perbaikan = "Penjelasan Catatan Perbaikan PPK minimal 3 karakter jika diisi!";
     }
 
-    const requireFile = status === "menunggu_verifikasi";
+    const requireFile = true; // Minimal 1 dokumen pendukung wajib diunggah
     const docsValidation = documentValidationSchema.validateSupportingDocs(
       data.supporting_docs,
       requireFile,
@@ -317,23 +357,7 @@ export interface VerifyDocumentValidationResult {
 
 export const verifyDocumentSchema = {
   validate: (input: VerifyDocumentInput): VerifyDocumentValidationResult => {
-    // Jika aksi adalah tolak / reject (decline), catatan wajib diisi
-    if (input.action === "reject") {
-      if (!input.pesan || !input.pesan.trim()) {
-        return {
-          isValid: false,
-          error: "Catatan atau alasan penolakan wajib diisi untuk mengembalikan dokumen!",
-        };
-      }
-      if (input.pesan.trim().length < 5) {
-        return {
-          isValid: false,
-          error: "Catatan penolakan terlalu singkat. Harap berikan penjelasan minimal 5 karakter.",
-        };
-      }
-    }
-
-    // Jika setuju / approve, catatan bersifat opsional
+    // Catatan penolakan bersifat opsional (jika kosong akan otomatis diisi catatan berkas belum lengkap)
     return {
       isValid: true,
     };
@@ -374,10 +398,9 @@ export const revisiDocumentSchema = {
     const errors: RevisiDocumentValidationResult["errors"] = {};
     const item_errors: Record<string, { jenis_dokumen?: string; nomor_dokumen?: string; tanggal?: string; file?: string }> = {};
 
-    if (!input.catatan_perbaikan || !input.catatan_perbaikan.trim()) {
-      errors.catatan_perbaikan = "Penjelasan catatan perbaikan wajib diisi!";
-    } else if (input.catatan_perbaikan.trim().length < 5) {
-      errors.catatan_perbaikan = "Penjelasan catatan perbaikan minimal 5 karakter.";
+    // Penjelasan catatan perbaikan bersifat opsional
+    if (input.catatan_perbaikan && input.catatan_perbaikan.trim().length > 0 && input.catatan_perbaikan.trim().length < 3) {
+      errors.catatan_perbaikan = "Penjelasan catatan perbaikan minimal 3 karakter jika diisi.";
     }
 
     if (input.supporting_docs && input.supporting_docs.length > 0) {

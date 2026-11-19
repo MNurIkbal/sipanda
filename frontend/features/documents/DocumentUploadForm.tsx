@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
+import { createPortal } from "react-dom";
 import {
   Plus,
   Trash2,
@@ -21,11 +22,18 @@ import {
   ScanLine,
   Zap,
   RotateCcw,
+  Eye,
+  EyeOff,
+  Maximize2,
+  ExternalLink,
+  FileDown,
+  X,
 } from "lucide-react";
 import { User, PaymentDocument } from "@/types/sipandu.types";
 import { AlertDialog } from "@/components/ui/AlertDialog";
 import { DatePicker } from "@/components/ui/DatePicker";
-import { sipanduApi } from "@/services/api.service";
+import { sipanduApi, BACKEND_URL } from "@/services/api.service";
+import { SelectSearch } from "@/components/ui/SelectSearch";
 import {
   documentValidationSchema,
   DocumentValidationError,
@@ -94,8 +102,17 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
   const [jenisDokumenOptions, setJenisDokumenOptions] = useState<string[]>(defaultJenisDokumenOptions);
   const [unitKerjaOptions, setUnitKerjaOptions] = useState<string[]>(defaultUnitKerjaOptions);
 
+  // State Master Data Jenis Tagihan & Kategori
+  const [rawJenisTagihanList, setRawJenisTagihanList] = useState<any[]>([]);
+  const [jenisTagihan, setJenisTagihan] = useState<string>(
+    (initialData as any)?.jenis_tagihan || ""
+  );
+
+  // Opsi Kategori yang aktif & disaring sesuai jenis tagihan yang dipilih
+  const [availableKategoriOptions, setAvailableKategoriOptions] = useState<string[]>([]);
+
   useEffect(() => {
-    // Ambil data master secara dinamis (Hanya yang berstatus Aktif)
+    // Ambil data master unit
     sipanduApi.getMasterUnits().then((res) => {
       if (res.success && res.data && res.data.length > 0) {
         const activeUnits = res.data.filter((item: any) => item.is_active !== false);
@@ -103,10 +120,27 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
       }
     }).catch(() => { });
 
-    sipanduApi.getMasterJenisDokumen().then((res) => {
+    // Ambil data master jenis pembayaran (sebelumnya jenis_dokumen)
+    sipanduApi.getMasterJenisPembayaran().then((res) => {
       if (res.success && res.data && res.data.length > 0) {
         const activeDocs = res.data.filter((item: any) => item.is_active !== false);
         setJenisDokumenOptions(activeDocs.map((item: any) => item.nama));
+      }
+    }).catch(() => {
+      // Fallback jika belum termigrasi
+      sipanduApi.getMasterJenisDokumen().then((res) => {
+        if (res.success && res.data && res.data.length > 0) {
+          const activeDocs = res.data.filter((item: any) => item.is_active !== false);
+          setJenisDokumenOptions(activeDocs.map((item: any) => item.nama));
+        }
+      }).catch(() => { });
+    });
+
+    // Ambil master jenis tagihan
+    sipanduApi.getMasterJenisTagihan().then((res) => {
+      if (res.success && res.data && res.data.length > 0) {
+        const activeTagihan = res.data.filter((item: any) => item.is_active !== false);
+        setRawJenisTagihanList(activeTagihan);
       }
     }).catch(() => { });
   }, []);
@@ -122,19 +156,44 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
     opt.toLowerCase().includes(jenisDokumenSearch.toLowerCase())
   );
 
-  const kategoriPengadaanOptions = [
-    "Pengadaan Barang / Jasa",
-    "Harwat(Pemeliharaan dan Perawatan)",
-  ];
   const [kategoriPengadaan, setKategoriPengadaan] = useState<string>(
-    (initialData as any)?.kategori_pengadaan || "Pengadaan Barang / Jasa"
+    (initialData as any)?.kategori_pengadaan || initialData?.kategori || ""
   );
-  const [isKategoriPengadaanOpen, setIsKategoriPengadaanOpen] = useState(false);
-  const [kategoriPengadaanSearch, setKategoriPengadaanSearch] = useState("");
 
-  const filteredKategoriPengadaanOptions = kategoriPengadaanOptions.filter((opt) =>
-    opt.toLowerCase().includes(kategoriPengadaanSearch.toLowerCase())
-  );
+  // Efek ketika jenis tagihan berubah:
+  // Kategori aktif disaring dari data master jenis tagihan yang dipilih
+  useEffect(() => {
+    if (!jenisTagihan) {
+      setAvailableKategoriOptions([]);
+      return;
+    }
+
+    const matchedTagihan = rawJenisTagihanList.find(
+      (item) => item.nama?.toLowerCase().trim() === jenisTagihan.toLowerCase().trim()
+    );
+
+    if (matchedTagihan && matchedTagihan.kategori) {
+      // Split jika multi kategori tersimpan koma (misal: "Harwat, Pengadaan Barang / Jasa")
+      const parts = matchedTagihan.kategori
+        .split(",")
+        .map((k: string) => k.trim())
+        .filter(Boolean);
+
+      setAvailableKategoriOptions(parts);
+
+      // Jika kategori yang sedang terpilih tidak ada di list parts, sesuaikan
+      if (parts.length === 1) {
+        setKategoriPengadaan(parts[0]);
+        if (formErrors.kategori_pengadaan) {
+          setFormErrors((prev) => ({ ...prev, kategori_pengadaan: undefined }));
+        }
+      } else if (!parts.includes(kategoriPengadaan)) {
+        setKategoriPengadaan("");
+      }
+    } else {
+      setAvailableKategoriOptions([]);
+    }
+  }, [jenisTagihan, rawJenisTagihanList]);
   const [tanggalDokumen, setTanggalDokumen] = useState(
     initialData?.tanggal_dokumen
       ? new Date(initialData.tanggal_dokumen).toISOString().split("T")[0]
@@ -143,7 +202,7 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
   const [tanggalDiterima, setTanggalDiterima] = useState(
     initialData?.tanggal_diterima
       ? new Date(initialData.tanggal_diterima).toISOString().split("T")[0]
-      : new Date().toISOString().split("T")[0]
+      : ""
   );
   const [pihakEksternal, setPihakEksternal] = useState(
     initialData?.pihak_eksternal || ""
@@ -221,6 +280,189 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
   const [extractingDocId, setExtractingDocId] = useState<string | null>(null);
   const [ocrSuccessToast, setOcrSuccessToast] = useState<string | null>(null);
 
+  // State Preview PDF untuk Dokumen Pendukung & Additional Data
+  const [mounted, setMounted] = useState(false);
+  const [pdfPreviewUrls, setPdfPreviewUrls] = useState<Record<string, string>>({});
+  const [previewOpenMap, setPreviewOpenMap] = useState<Record<string, boolean>>({});
+  const [fullscreenPreview, setFullscreenPreview] = useState<{ url: string; title: string } | null>(null);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  // Handle ESC key listener & body scroll lock saat fullscreen preview aktif
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && fullscreenPreview) {
+        setFullscreenPreview(null);
+      }
+    };
+
+    if (fullscreenPreview) {
+      document.body.style.overflow = "hidden";
+      window.addEventListener("keydown", handleKeyDown);
+    } else {
+      document.body.style.overflow = "";
+    }
+
+    return () => {
+      document.body.style.overflow = "";
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [fullscreenPreview]);
+
+  // Fungsi reset seluruh isian formulir kembali ke kondisi awal yang bersih
+  const resetForm = useCallback(() => {
+    // Bersihkan semua URL preview blob untuk mencegah memory leak
+    setPdfPreviewUrls((currentUrls) => {
+      Object.values(currentUrls).forEach((url) => {
+        if (url && url.startsWith("blob:")) {
+          try {
+            URL.revokeObjectURL(url);
+          } catch {}
+        }
+      });
+      return {};
+    });
+
+    setNomorSurat("");
+    setJenisDokumen("");
+    setIsJenisDokumenOpen(false);
+    setJenisDokumenSearch("");
+    setJenisTagihan("");
+    setPerihal("");
+    setKategoriPengadaan("");
+    setTanggalDokumen("");
+    setTanggalDiterima("");
+    setPihakEksternal("");
+    setUnitPpk("");
+    setIsUnitPpkOpen(false);
+    setUnitPpkSearch("");
+    setPpkName(currentUser?.full_name || "Andi Pratama");
+    setNilaiPembayaran("");
+    setKeterangan("");
+    setCatatanPerbaikan("");
+    setSupportingDocs([
+      {
+        id: "doc-1",
+        jenis_dokumen: "",
+        nomor_dokumen: "",
+        tanggal: new Date().toISOString().split("T")[0],
+        file: null,
+        params: {},
+      },
+    ]);
+    setFormErrors({});
+    setExtractingDocId(null);
+    setOcrSuccessToast(null);
+    setPreviewOpenMap({});
+    setFullscreenPreview(null);
+  }, [currentUser]);
+
+  // Inisialisasi & Sinkronisasi Data Form saat initialData berubah
+  useEffect(() => {
+    if (!initialData) {
+      return;
+    }
+
+    setNomorSurat(initialData.nomor_surat || "");
+    setJenisDokumen(initialData.jenis_dokumen || initialData.kategori || "");
+    setJenisTagihan((initialData as any)?.jenis_tagihan || "");
+    setPerihal(initialData.perihal || initialData.nama_kegiatan || "");
+    setKategoriPengadaan((initialData as any)?.kategori_pengadaan || initialData?.kategori || "");
+    setTanggalDokumen(
+      initialData.tanggal_dokumen
+        ? new Date(initialData.tanggal_dokumen).toISOString().split("T")[0]
+        : ""
+    );
+    setTanggalDiterima(
+      initialData.tanggal_diterima
+        ? new Date(initialData.tanggal_diterima).toISOString().split("T")[0]
+        : ""
+    );
+    setPihakEksternal(initialData.pihak_eksternal || "");
+    setUnitPpk(initialData.unit_kerja || "");
+    setNilaiPembayaran(
+      initialData.nilai_pembayaran
+        ? new Intl.NumberFormat("id-ID").format(Number(initialData.nilai_pembayaran))
+        : ""
+    );
+    setKeterangan(initialData.keterangan || "");
+    setCatatanPerbaikan((initialData as any)?.catatan_perbaikan || "");
+
+    if (initialData.attachments && initialData.attachments.length > 0) {
+      const urls: Record<string, string> = {};
+      const openStates: Record<string, boolean> = {};
+      const items: SupportingDocumentItem[] = initialData.attachments.map((att) => {
+        const rawParams = att.params || att.metadata || {};
+        const cleanParams: Record<string, string> = {};
+        if (rawParams && typeof rawParams === "object") {
+          Object.entries(rawParams).forEach(([k, v]) => {
+            if (
+              v !== undefined &&
+              v !== null &&
+              typeof v !== "object" &&
+              k !== "raw_text_snippet" &&
+              k !== "file_name"
+            ) {
+              cleanParams[k] = String(v);
+            }
+          });
+        }
+        const docId = `doc-${att.id}`;
+        if (
+          att.file_path &&
+          (att.file_path.toLowerCase().endsWith(".pdf") || att.file_name?.toLowerCase().endsWith(".pdf"))
+        ) {
+          urls[docId] = `${BACKEND_URL}${att.file_path}`;
+          openStates[docId] = true;
+        }
+        return {
+          id: docId,
+          jenis_dokumen: att.document_type || "Dokumen Pendukung",
+          nomor_dokumen: att.nomor_dokumen || "-",
+          tanggal: att.tanggal_dokumen
+            ? new Date(att.tanggal_dokumen).toISOString().split("T")[0]
+            : new Date().toISOString().split("T")[0],
+          file: null,
+          nilai_pembayaran: att.nilai_pembayaran || 0,
+          uraian: att.uraian || "",
+          nama_perusahaan: att.nama_perusahaan || "",
+          params: cleanParams,
+          metadata: rawParams,
+          existing_file_name: att.file_name,
+          existing_file_path: att.file_path,
+          existing_attachment_id: att.id,
+        };
+      });
+
+      setSupportingDocs(items);
+      setPdfPreviewUrls((prev) => ({ ...urls, ...prev }));
+      setPreviewOpenMap((prev) => ({ ...openStates, ...prev }));
+    }
+  }, [initialData]);
+
+  // Bersihkan object URL saat unmount untuk mencegah memory leak
+  useEffect(() => {
+    return () => {
+      Object.values(pdfPreviewUrls).forEach((url) => {
+        if (url && url.startsWith("blob:")) {
+          try {
+            URL.revokeObjectURL(url);
+          } catch {}
+        }
+      });
+    };
+  }, [pdfPreviewUrls]);
+
+  // Toggle buka/tutup inline PDF preview di kartu dokumen pendukung
+  const toggleInlinePreview = (docId: string) => {
+    setPreviewOpenMap((prev) => ({
+      ...prev,
+      [docId]: !prev[docId],
+    }));
+  };
+
   // Dialog State untuk Konfirmasi Hapus Dokumen Pendukung
   const [docToDeleteItem, setDocToDeleteItem] = useState<SupportingDocumentItem | null>(null);
   const [isDeletingFromDb, setIsDeletingFromDb] = useState(false);
@@ -284,6 +526,23 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
 
   // Hapus Dokumen Pendukung
   const requestRemoveSupportingDoc = (item: SupportingDocumentItem) => {
+    // Bersihkan preview URL jika ada
+    if (pdfPreviewUrls[item.id]?.startsWith("blob:")) {
+      try {
+        URL.revokeObjectURL(pdfPreviewUrls[item.id]);
+      } catch {}
+    }
+    setPdfPreviewUrls((prev) => {
+      const next = { ...prev };
+      delete next[item.id];
+      return next;
+    });
+    setPreviewOpenMap((prev) => {
+      const next = { ...prev };
+      delete next[item.id];
+      return next;
+    });
+
     // Jika bukan dari database (baru ditambah user), langsung hapus komponennya
     if (!item.existing_attachment_id) {
       setSupportingDocs((prev) => prev.filter((d) => d.id !== item.id));
@@ -297,6 +556,22 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
   // Konfirmasi Hapus Dokumen Pendukung dari Database Backend
   const confirmDeleteSupportingDoc = async () => {
     if (!docToDeleteItem) return;
+
+    if (pdfPreviewUrls[docToDeleteItem.id]?.startsWith("blob:")) {
+      try {
+        URL.revokeObjectURL(pdfPreviewUrls[docToDeleteItem.id]);
+      } catch {}
+    }
+    setPdfPreviewUrls((prev) => {
+      const next = { ...prev };
+      delete next[docToDeleteItem.id];
+      return next;
+    });
+    setPreviewOpenMap((prev) => {
+      const next = { ...prev };
+      delete next[docToDeleteItem.id];
+      return next;
+    });
 
     if (docToDeleteItem.existing_attachment_id) {
       try {
@@ -398,6 +673,32 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
     }
 
     handleUpdateDocField(docId, "file", file);
+
+    // Siapkan / update PDF Preview URL
+    const isPdf = file.name.toLowerCase().endsWith(".pdf") || file.type === "application/pdf";
+    if (isPdf) {
+      setPdfPreviewUrls((prev) => {
+        if (prev[docId]?.startsWith("blob:")) {
+          try {
+            URL.revokeObjectURL(prev[docId]);
+          } catch {}
+        }
+        const newUrl = URL.createObjectURL(file);
+        return { ...prev, [docId]: newUrl };
+      });
+      setPreviewOpenMap((prev) => ({ ...prev, [docId]: true }));
+    } else {
+      setPdfPreviewUrls((prev) => {
+        if (prev[docId]?.startsWith("blob:")) {
+          try {
+            URL.revokeObjectURL(prev[docId]);
+          } catch {}
+        }
+        const next = { ...prev };
+        delete next[docId];
+        return next;
+      });
+    }
 
     try {
       setExtractingDocId(docId);
@@ -502,6 +803,21 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
 
   // Handler Hapus Berkas VeriText beserta pembersihan field metadata otomatisnya
   const handleClearVeriTextUpload = (docId: string) => {
+    setPdfPreviewUrls((prev) => {
+      if (prev[docId]?.startsWith("blob:")) {
+        try {
+          URL.revokeObjectURL(prev[docId]);
+        } catch {}
+      }
+      const next = { ...prev };
+      delete next[docId];
+      return next;
+    });
+    setPreviewOpenMap((prev) => {
+      const next = { ...prev };
+      delete next[docId];
+      return next;
+    });
     setSupportingDocs((prev) =>
       prev.map((d) => {
         if (d.id === docId) {
@@ -543,6 +859,8 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
       {
         nomor_surat: nomorSurat,
         jenis_dokumen: jenisDokumen,
+        jenis_tagihan: jenisTagihan,
+        kategori_pengadaan: kategoriPengadaan,
         perihal,
         tanggal_dokumen: tanggalDokumen,
         tanggal_diterima: tanggalDiterima,
@@ -572,6 +890,7 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
     const formData = new FormData();
     formData.append("nomor_surat", nomorSurat.trim());
     formData.append("jenis_dokumen", jenisDokumen.trim());
+    formData.append("jenis_tagihan", jenisTagihan.trim());
     formData.append("kategori_pengadaan", (kategoriPengadaan || "Pengadaan Barang / Jasa").trim());
     formData.append("kategori", (kategoriPengadaan || jenisDokumen || "Pengadaan Barang / Jasa").trim());
     formData.append("perihal", perihal.trim());
@@ -625,7 +944,12 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
 
     formData.append("attachment_meta", JSON.stringify(attachmentMeta));
 
-    await onSubmit(formData);
+    const success = await onSubmit(formData);
+    if (success) {
+      if (!initialData) {
+        resetForm();
+      }
+    }
   };
 
   return (
@@ -648,9 +972,23 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
               ? initialData.status === "dikembalikan" || initialData.status === "ditolak"
                 ? `Perbaiki dan lengkapi catatan revisi berkas pembayaran untuk nomor surat ${initialData.nomor_surat}.`
                 : `Perbarui informasi dan dokumen pendukung untuk nomor surat ${initialData.nomor_surat}.`
-              : "Lengkapi data berkas pembayaran atau cukup upload berkas pendukung  untuk diekstrak otomatis oleh VeriText."}
+              : "Lengkapi data berkas pembayaran atau cukup upload berkas pendukung untuk diekstrak otomatis oleh VeriText."}
           </p>
         </div>
+
+        {!initialData && (
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={resetForm}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 font-bold text-xs transition cursor-pointer shadow-2xs"
+              title="Kosongkan semua input formulir"
+            >
+              <RotateCcw className="h-3.5 w-3.5 text-slate-400" />
+              <span>Reset Form</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {ocrSuccessToast && (
@@ -681,7 +1019,7 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
               <span className="p-1 rounded-full bg-rose-200/80 text-rose-700">!</span>
               <span>CATATAN REVISI DARI VERIFIKATOR BIRO 01:</span>
             </div>
-            <div className="text-xs font-semibold text-rose-800 leading-relaxed bg-white/80 p-3 rounded-lg border border-rose-200/80 mt-2">
+            <div className="text-xs font-semibold text-rose-800 leading-relaxed bg-white/80 p-3 rounded-lg border border-rose-200/80 mt-2 whitespace-pre-line">
               {initialData.catatan_revisi || "masih kurang"}
             </div>
           </div>
@@ -689,10 +1027,9 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <label className="font-extrabold text-slate-800 text-xs flex items-center gap-1.5">
-                <span>Penjelasan Catatan Perbaikan PPK</span>
-                <span className="text-rose-500 font-bold">*Wajib Diisi</span>
+                <span>Penjelasan Catatan Perbaikan PPK (Opsional)</span>
               </label>
-              <span className="text-[10px] text-slate-400 font-medium">Minimal 5 karakter</span>
+              <span className="text-[10px] text-slate-400 font-medium">Opsional</span>
             </div>
             <textarea
               rows={3}
@@ -729,7 +1066,7 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
           </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 text-xs">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 text-xs">
           <div>
             <label className="block font-bold text-slate-700 mb-1.5">
               Nomor Surat / Nomor Dokumen <span className="text-red-500">*</span>
@@ -754,173 +1091,78 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
             )}
           </div>
 
-          {/* Jenis Dokumen: Searchable Select */}
-          <div className="relative">
-            <label className="block font-bold text-slate-700 mb-1.5">
-              Jenis Dokumen <span className="text-red-500">*</span>
-            </label>
-            <div
-              onClick={() => setIsJenisDokumenOpen(!isJenisDokumenOpen)}
-              className={`w-full px-3.5 py-2.5 rounded-xl border bg-white cursor-pointer flex items-center justify-between font-medium transition hover:border-slate-300 ${formErrors.jenis_dokumen
-                ? "border-red-400 bg-red-50/20"
-                : "border-slate-200/90"
-                }`}
-            >
-              <span className={jenisDokumen ? "text-slate-900 font-semibold" : "text-slate-400"}>
-                {jenisDokumen || "Pilih atau cari jenis dokumen..."}
-              </span>
-              <ChevronDown className={`h-4 w-4 text-slate-400 transition-transform ${isJenisDokumenOpen ? "rotate-180" : ""}`} />
-            </div>
-            {formErrors.jenis_dokumen && (
-              <p className="text-[11px] text-red-500 font-semibold mt-1">
-                {formErrors.jenis_dokumen}
-              </p>
-            )}
+          {/* Jenis Pembayaran: SelectSearch */}
+          <SelectSearch
+            label="Jenis Pembayaran"
+            required
+            placeholder="Pilih atau cari jenis pembayaran..."
+            searchPlaceholder="Ketik jenis pembayaran..."
+            value={jenisDokumen}
+            onChange={(val) => {
+              setJenisDokumen(val);
+              if (formErrors.jenis_dokumen) {
+                setFormErrors((prev) => ({ ...prev, jenis_dokumen: undefined }));
+              }
+            }}
+            options={jenisDokumenOptions.map((opt) => ({
+              label: opt,
+              value: opt,
+            }))}
+            error={formErrors.jenis_dokumen}
+          />
 
-            {/* Popover Dropdown Searchable Select */}
-            {isJenisDokumenOpen && (
-              <>
-                <div
-                  className="fixed inset-0 z-40"
-                  onClick={() => setIsJenisDokumenOpen(false)}
-                />
-                <div className="absolute left-0 right-0 mt-1.5 rounded-xl bg-white shadow-xl border border-slate-200/90 z-50 p-2 text-xs animate-in fade-in duration-100">
-                  <div className="relative mb-2">
-                    <Search className="h-3.5 w-3.5 absolute left-3 top-2.5 text-slate-400" />
-                    <input
-                      type="text"
-                      autoFocus
-                      placeholder="Ketik untuk mencari jenis dokumen..."
-                      value={jenisDokumenSearch}
-                      onChange={(e) => setJenisDokumenSearch(e.target.value)}
-                      onClick={(e) => e.stopPropagation()}
-                      className="w-full pl-9 pr-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs focus:outline-none focus:border-blue-500 focus:bg-white font-medium"
-                    />
-                  </div>
+          {/* Jenis Tagihan: Searchable Select (Wajib dipilih lebih dahulu) */}
+          <SelectSearch
+            label="Jenis Tagihan"
+            required
+            placeholder="Pilih atau cari jenis tagihan..."
+            searchPlaceholder="Ketik nama jenis tagihan..."
+            value={jenisTagihan}
+            onChange={(val) => {
+              setJenisTagihan(val);
+              if (formErrors.jenis_tagihan) {
+                setFormErrors((prev) => ({ ...prev, jenis_tagihan: undefined }));
+              }
+            }}
+            options={rawJenisTagihanList.map((item) => ({
+              label: item.nama,
+              value: item.nama,
+            }))}
+            error={formErrors.jenis_tagihan}
+          />
 
-                  <div className="max-h-52 overflow-y-auto space-y-0.5">
-                    {filteredJenisDokumenOptions.length === 0 ? (
-                      <div className="py-3 text-center text-slate-400 text-[11px]">
-                        Tidak ada opsi yang cocok.
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setJenisDokumen(jenisDokumenSearch.trim());
-                            if (formErrors.jenis_dokumen) setFormErrors((prev) => ({ ...prev, jenis_dokumen: undefined }));
-                            setIsJenisDokumenOpen(false);
-                            setJenisDokumenSearch("");
-                          }}
-                          className="block mx-auto mt-1 font-bold text-blue-600 hover:underline"
-                        >
-                          Gunakan "{jenisDokumenSearch.trim()}"
-                        </button>
-                      </div>
-                    ) : (
-                      filteredJenisDokumenOptions.map((opt) => (
-                        <div
-                          key={opt}
-                          onClick={() => {
-                            setJenisDokumen(opt);
-                            if (formErrors.jenis_dokumen) setFormErrors((prev) => ({ ...prev, jenis_dokumen: undefined }));
-                            setIsJenisDokumenOpen(false);
-                            setJenisDokumenSearch("");
-                          }}
-                          className={`px-3 py-2 rounded-lg cursor-pointer transition flex items-center justify-between font-semibold ${jenisDokumen === opt
-                            ? "bg-blue-50 text-blue-700"
-                            : "text-slate-700 hover:bg-slate-100"
-                            }`}
-                        >
-                          <span>{opt}</span>
-                          {jenisDokumen === opt && (
-                            <CheckCircle2 className="h-3.5 w-3.5 text-blue-600" />
-                          )}
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
-              </>
-            )}
-          </div>
+          {/* Kategori: Terkunci/Disabled jika Jenis Tagihan belum dipilih */}
+          <SelectSearch
+            label="Kategori"
+            required
+            disabled={!jenisTagihan}
+            placeholder={
+              !jenisTagihan
+                ? "Pilih jenis tagihan dahulu..."
+                : "Pilih kategori..."
+            }
+            searchPlaceholder="Ketik nama kategori..."
+            value={kategoriPengadaan}
+            onChange={(val) => {
+              setKategoriPengadaan(val);
+              if (formErrors.kategori_pengadaan) {
+                setFormErrors((prev) => ({ ...prev, kategori_pengadaan: undefined }));
+              }
+            }}
+            options={availableKategoriOptions.map((opt) => ({
+              label: opt,
+              value: opt,
+            }))}
+            error={formErrors.kategori_pengadaan}
+            emptyMessage={
+              !jenisTagihan
+                ? "Silakan pilih jenis tagihan terlebih dahulu"
+                : "Tidak ada kategori untuk jenis tagihan ini"
+            }
+          />
+        </div>
 
-          {/* Kategori Pengadaan: Searchable Select */}
-          <div className="relative">
-            <label className="block font-bold text-slate-700 mb-1.5">
-              Kategori <span className="text-red-500">*</span>
-            </label>
-            <div
-              onClick={() => setIsKategoriPengadaanOpen(!isKategoriPengadaanOpen)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200/90 bg-white cursor-pointer flex items-center justify-between font-medium transition hover:border-slate-300"
-            >
-              <span className={kategoriPengadaan ? "text-slate-900 font-semibold" : "text-slate-400"}>
-                {kategoriPengadaan || "Pilih kategori pengadaan..."}
-              </span>
-              <ChevronDown className={`h-4 w-4 text-slate-400 transition-transform ${isKategoriPengadaanOpen ? "rotate-180" : ""}`} />
-            </div>
-
-            {/* Popover Dropdown Searchable Select Kategori Pengadaan */}
-            {isKategoriPengadaanOpen && (
-              <>
-                <div
-                  className="fixed inset-0 z-40"
-                  onClick={() => setIsKategoriPengadaanOpen(false)}
-                />
-                <div className="absolute left-0 right-0 mt-1.5 rounded-xl bg-white shadow-xl border border-slate-200/90 z-50 p-2 text-xs animate-in fade-in duration-100">
-                  <div className="relative mb-2">
-                    <Search className="h-3.5 w-3.5 absolute left-3 top-2.5 text-slate-400" />
-                    <input
-                      type="text"
-                      autoFocus
-                      placeholder="Cari Pengadaan / Harwat..."
-                      value={kategoriPengadaanSearch}
-                      onChange={(e) => setKategoriPengadaanSearch(e.target.value)}
-                      onClick={(e) => e.stopPropagation()}
-                      className="w-full pl-9 pr-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs focus:outline-none focus:border-blue-500 focus:bg-white font-medium"
-                    />
-                  </div>
-
-                  <div className="max-h-52 overflow-y-auto space-y-0.5">
-                    {filteredKategoriPengadaanOptions.length === 0 ? (
-                      <div className="py-3 text-center text-slate-400 text-[11px]">
-                        Tidak ada opsi yang cocok.
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setKategoriPengadaan(kategoriPengadaanSearch.trim());
-                            setIsKategoriPengadaanOpen(false);
-                            setKategoriPengadaanSearch("");
-                          }}
-                          className="block mx-auto mt-1 font-bold text-blue-600 hover:underline"
-                        >
-                          Gunakan "{kategoriPengadaanSearch.trim()}"
-                        </button>
-                      </div>
-                    ) : (
-                      filteredKategoriPengadaanOptions.map((opt) => (
-                        <div
-                          key={opt}
-                          onClick={() => {
-                            setKategoriPengadaan(opt);
-                            setIsKategoriPengadaanOpen(false);
-                            setKategoriPengadaanSearch("");
-                          }}
-                          className={`px-3 py-2 rounded-lg cursor-pointer transition flex items-center justify-between font-semibold ${kategoriPengadaan === opt
-                            ? "bg-blue-50 text-blue-700"
-                            : "text-slate-700 hover:bg-slate-100"
-                            }`}
-                        >
-                          <span>{opt}</span>
-                          {kategoriPengadaan === opt && (
-                            <CheckCircle2 className="h-3.5 w-3.5 text-blue-600" />
-                          )}
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
-              </>
-            )}
-          </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 text-xs mt-5">
 
           <div>
             <label className="block font-bold text-slate-700 mb-1.5">
@@ -1147,7 +1389,6 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
         </div>
       </div>
 
-      {/* 2. CARD SECTION DOKUMEN PENDUKUNG (Sesuai Gambar 1) */}
       <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-6 md:p-8">
         <div className="flex items-center justify-between mb-2 pb-3 border-b border-slate-100">
           <div>
@@ -1187,11 +1428,6 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
                   <span className="font-extrabold text-xs text-slate-800">
                     Dokumen {index + 1}
                   </span>
-                  {item.jenis_dokumen && (
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
-                      {item.jenis_dokumen}
-                    </span>
-                  )}
                 </div>
 
                 <button
@@ -1280,66 +1516,254 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
                     </div>
                   </div>
                 </div>
-              ) : (
-                /* Field Input Metadata DINAMIS (Plaintext) Sesuai Isi File yang Diupload (Disimpan ke kolom JSONB `params`) */
-                <div className="space-y-3.5 pb-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-[11px] font-extrabold text-slate-500 uppercase tracking-wider flex items-center gap-2">
-                      {item.params && Object.keys(item.params).length > 0 && (
-                        <span className="text-[10px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 normal-case">
-                          {Object.keys(item.params).length} Field Terdeteksi Otomatis via VeriText OCR
+              ) : (() => {
+                const pdfUrl =
+                  pdfPreviewUrls[item.id] ||
+                  (item.existing_file_path &&
+                  (item.existing_file_path.toLowerCase().endsWith(".pdf") ||
+                    item.existing_file_name?.toLowerCase().endsWith(".pdf"))
+                    ? `${BACKEND_URL}${item.existing_file_path}`
+                    : null);
+
+                const isInlinePreviewOpen = previewOpenMap[item.id] ?? Boolean(pdfUrl);
+                const hasParams = Boolean(item.params && Object.keys(item.params).length > 0);
+
+                return (
+                  <div className="space-y-3.5 pb-4">
+                    {/* Header Bar Additional Data & Kontrol Preview PDF */}
+                    <div className="flex flex-wrap items-center justify-between gap-2.5 pb-2 border-b border-slate-100">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[11px] font-black text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+                          <FileText className="h-3.5 w-3.5 text-blue-600" />
+                          <span>Additional Data</span>
                         </span>
+
+                        {hasParams && (
+                          <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
+                            {Object.keys(item.params!).length} Field Terdeteksi Otomatis
+                          </span>
+                        )}
+                      </div>
+
+                      {pdfUrl && (
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => toggleInlinePreview(item.id)}
+                            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg border text-xs font-bold transition shadow-2xs cursor-pointer ${
+                              isInlinePreviewOpen
+                                ? "bg-slate-100 border-slate-300 text-slate-700 hover:bg-slate-200"
+                                : "bg-blue-600 border-blue-600 text-white hover:bg-blue-700"
+                            }`}
+                            title={isInlinePreviewOpen ? "Sembunyikan Preview PDF" : "Tampilkan Preview PDF"}
+                          >
+                            {isInlinePreviewOpen ? (
+                              <>
+                                <EyeOff className="h-3.5 w-3.5" />
+                                <span>Sembunyikan PDF</span>
+                              </>
+                            ) : (
+                              <>
+                                <Eye className="h-3.5 w-3.5" />
+                                <span>Preview PDF</span>
+                              </>
+                            )}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setFullscreenPreview({
+                                url: pdfUrl,
+                                title: item.file?.name || item.existing_file_name || "Preview Dokumen PDF",
+                              })
+                            }
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition shadow-2xs cursor-pointer"
+                            title="Buka Preview PDF Layar Penuh"
+                          >
+                            <Maximize2 className="h-3.5 w-3.5 text-slate-500" />
+                            <span className="hidden sm:inline">Layar Penuh</span>
+                          </button>
+                        </div>
                       )}
                     </div>
-                  </div>
 
-                  {item.params && Object.keys(item.params).length > 0 ? (
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-                      {Object.entries(item.params).map(([paramKey, paramValue]) => {
-                        const isLongValue = String(paramValue || "").length > 55;
-                        return (
-                          <div
-                            key={paramKey}
-                            className={isLongValue ? "md:col-span-3" : ""}
-                          >
-                            <div className="flex items-center justify-between mb-1">
-                              <label className="block font-bold text-slate-700 truncate" title={paramKey}>
-                                {paramKey}
-                              </label>
+                    {/* Konten Split View / Full-width View */}
+                    {pdfUrl && isInlinePreviewOpen ? (
+                      /* SPLIT VIEW: PREVIEW PDF DI KIRI & ADDITIONAL DATA DI KANAN */
+                      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch pt-1">
+                        {/* Kolom Kiri (6 cols): Viewer PDF */}
+                        <div className="lg:col-span-6 rounded-2xl border border-slate-700 bg-slate-900 overflow-hidden shadow-md flex flex-col min-h-[520px]">
+                          {/* Header Viewer */}
+                          <div className="px-3.5 py-2.5 bg-slate-950 text-slate-200 text-xs flex items-center justify-between border-b border-slate-800 shrink-0">
+                            <div className="flex items-center gap-2 truncate pr-2">
+                              <FileText className="h-4 w-4 text-rose-400 shrink-0" />
+                              <span
+                                className="font-bold truncate text-[11px] max-w-[200px]"
+                                title={item.file?.name || item.existing_file_name || "Dokumen PDF"}
+                              >
+                                {item.file?.name || item.existing_file_name || "Dokumen PDF"}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center gap-2 shrink-0">
+                              <a
+                                href={pdfUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white text-[10px] font-semibold transition"
+                                title="Buka di tab baru"
+                              >
+                                <ExternalLink className="h-3 w-3" />
+                                <span>Tab Baru</span>
+                              </a>
                               <button
                                 type="button"
-                                onClick={() => handleRemoveDynamicParam(item.id, paramKey)}
-                                className="text-[10px] text-slate-400 hover:text-rose-500 font-semibold transition cursor-pointer"
-                                title={`Hapus field ${paramKey}`}
+                                onClick={() =>
+                                  setFullscreenPreview({
+                                    url: pdfUrl,
+                                    title: item.file?.name || item.existing_file_name || "Preview Dokumen PDF",
+                                  })
+                                }
+                                className="p-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition cursor-pointer"
+                                title="Perbesar / Layar Penuh"
                               >
-                                Hapus
+                                <Maximize2 className="h-3 w-3" />
                               </button>
                             </div>
-                            <input
-                              type="text"
-                              value={paramValue || ""}
-                              onChange={(e) =>
-                                handleUpdateDynamicParam(item.id, paramKey, e.target.value)
-                              }
-                              placeholder={`Masukkan ${paramKey}...`}
-                              className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white placeholder:text-slate-400 focus:outline-none focus:border-blue-500 font-medium text-slate-800"
+                          </div>
+
+                          {/* Iframe PDF */}
+                          <div className="relative bg-slate-800 flex-1 flex flex-col min-h-[480px]">
+                            <iframe
+                              src={pdfUrl}
+                              title={item.file?.name || item.existing_file_name || "Preview PDF"}
+                              className="w-full h-full min-h-[480px] flex-1 border-0 bg-white"
                             />
                           </div>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-3 text-xs text-slate-500 flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-2">
-                        <Sparkles className="h-4 w-4 text-blue-500 shrink-0" />
-                        <span>
-                          Unggah berkas (<strong>PDF / Word</strong>, maks. <strong>10 MB</strong>) agar sistem mengekstrak field input secara <strong>dinamis</strong> sesuai isi metadata berkas tersebut.
-                        </span>
+                        </div>
+
+                        {/* Kolom Kanan (6 cols): Additional Data Input Fields */}
+                        <div className="lg:col-span-6 flex flex-col rounded-2xl border border-slate-200/90 bg-slate-50/60 p-4">
+                          <div className="flex items-center justify-between pb-2 mb-3 border-b border-slate-200/80">
+                            <div>
+                              <h4 className="font-black text-slate-800 text-xs">
+                                Field Additional Data
+                              </h4>
+                              <p className="text-[10px] text-slate-500 mt-0.5">
+                                Verifikasi dan sesuaikan field data dengan dokumen PDF di sebelah kiri.
+                              </p>
+                            </div>
+                            {hasParams && (
+                              <span className="text-[10px] font-extrabold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200">
+                                {Object.keys(item.params!).length} Fields
+                              </span>
+                            )}
+                          </div>
+
+                          {hasParams ? (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs overflow-y-auto max-h-[470px] pr-1">
+                              {Object.entries(item.params!).map(([paramKey, paramValue]) => {
+                                const isLongValue = String(paramValue || "").length > 40;
+                                return (
+                                  <div
+                                    key={paramKey}
+                                    className={isLongValue ? "sm:col-span-2" : ""}
+                                  >
+                                    <div className="flex items-center justify-between mb-1">
+                                      <label
+                                        className="block font-bold text-[11px] text-slate-700 truncate"
+                                        title={paramKey}
+                                      >
+                                        {paramKey}
+                                      </label>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleRemoveDynamicParam(item.id, paramKey)}
+                                        className="text-[10px] text-slate-400 hover:text-rose-500 font-semibold transition cursor-pointer"
+                                        title={`Hapus field ${paramKey}`}
+                                      >
+                                        Hapus
+                                      </button>
+                                    </div>
+                                    <input
+                                      type="text"
+                                      value={paramValue || ""}
+                                      onChange={(e) =>
+                                        handleUpdateDynamicParam(item.id, paramKey, e.target.value)
+                                      }
+                                      placeholder={`Masukkan ${paramKey}...`}
+                                      className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-200 bg-white placeholder:text-slate-400 focus:outline-none focus:border-blue-500 font-medium text-slate-800 shadow-2xs"
+                                    />
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          ) : (
+                            <div className="flex-1 flex flex-col items-center justify-center p-6 text-center text-slate-400 text-xs">
+                              <Sparkles className="h-8 w-8 text-slate-300 mb-2" />
+                              <p className="font-semibold text-slate-600">Belum ada field metadata dinamis.</p>
+                              <p className="text-[11px] text-slate-400 mt-1">
+                                Data akan otomatis diekstrak saat berkas diunggah.
+                              </p>
+                            </div>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  )}
-                </div>
-              )}
+                    ) : (
+                      /* FULL-WIDTH VIEW: JIKA PREVIEW DISEMBUNYIKAN / BELUM ADA PDF */
+                      <div className="space-y-3">
+
+                        {hasParams ? (
+                          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                            {Object.entries(item.params!).map(([paramKey, paramValue]) => {
+                              const isLongValue = String(paramValue || "").length > 55;
+                              return (
+                                <div
+                                  key={paramKey}
+                                  className={isLongValue ? "md:col-span-3" : ""}
+                                >
+                                  <div className="flex items-center justify-between mb-1">
+                                    <label className="block font-bold text-slate-700 truncate" title={paramKey}>
+                                      {paramKey}
+                                    </label>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRemoveDynamicParam(item.id, paramKey)}
+                                      className="text-[10px] text-slate-400 hover:text-rose-500 font-semibold transition cursor-pointer"
+                                      title={`Hapus field ${paramKey}`}
+                                    >
+                                      Hapus
+                                    </button>
+                                  </div>
+                                  <input
+                                    type="text"
+                                    value={paramValue || ""}
+                                    onChange={(e) =>
+                                      handleUpdateDynamicParam(item.id, paramKey, e.target.value)
+                                    }
+                                    placeholder={`Masukkan ${paramKey}...`}
+                                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white placeholder:text-slate-400 focus:outline-none focus:border-blue-500 font-medium text-slate-800"
+                                  />
+                                </div>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-3 text-xs text-slate-500 flex items-center justify-between gap-3">
+                            <div className="flex items-center gap-2">
+                              <Sparkles className="h-4 w-4 text-blue-500 shrink-0" />
+                              <span>
+                                Unggah berkas (<strong>PDF / Word</strong>, maks. <strong>10 MB</strong>) agar sistem mengekstrak field input secara <strong>dinamis</strong> sesuai isi metadata berkas tersebut.
+                              </span>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
 
               {/* Upload File Button & Info Berkas yang sudah ada */}
               <div>
@@ -1380,20 +1804,45 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
                       <CheckCircle2 className="h-4 w-4 text-blue-600 shrink-0" />
                       <span className="font-semibold truncate max-w-xs">{item.file.name}</span>
                       <span className="text-[10px] text-blue-500">
-                        ({(item.file.size / 1024).toFixed(1)} KB
+                        ({(item.file.size / 1024).toFixed(1)} KB)
                       </span>
-                      {/* <button
-                        type="button"
-                        onClick={() => handleUpdateDocField(item.id, "file", null)}
-                        className="ml-2 text-rose-500 hover:text-rose-700 font-bold text-[10px] cursor-pointer"
-                      >
-                        Batal
-                      </button> */}
+                      {pdfPreviewUrls[item.id] && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setFullscreenPreview({
+                              url: pdfPreviewUrls[item.id],
+                              title: item.file?.name || "Preview Dokumen PDF",
+                            })
+                          }
+                          className="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-bold shadow-2xs transition cursor-pointer"
+                          title="Buka Preview PDF Layar Penuh"
+                        >
+                          <Eye className="h-3 w-3" />
+                          <span>Preview PDF</span>
+                        </button>
+                      )}
                     </div>
                   ) : item.existing_file_name ? (
                     <div className="flex items-center gap-2 text-xs text-emerald-800 bg-emerald-50 px-3 py-1.5 rounded-lg border border-emerald-200/80">
                       <FileText className="h-4 w-4 text-emerald-600 shrink-0" />
                       <span className="font-semibold truncate max-w-xs">{item.existing_file_name}</span>
+                      {(pdfPreviewUrls[item.id] || (item.existing_file_path && (item.existing_file_path.toLowerCase().endsWith(".pdf") || item.existing_file_name?.toLowerCase().endsWith(".pdf")))) && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setFullscreenPreview({
+                              url: pdfPreviewUrls[item.id] || `${BACKEND_URL}${item.existing_file_path}`,
+                              title: item.existing_file_name || "Preview Dokumen PDF",
+                            })
+                          }
+                          className="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold shadow-2xs transition cursor-pointer"
+                          title="Buka Preview PDF Layar Penuh"
+                        >
+                          <Eye className="h-3 w-3" />
+                          <span>Preview PDF</span>
+                        </button>
+                      )}
                     </div>
                   ) : (
                     <span className="text-xs text-slate-400">Belum ada file dipilih</span>
@@ -1426,6 +1875,18 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
         </div>
 
         <div className="flex items-center gap-3">
+          {!initialData && (
+            <button
+              type="button"
+              onClick={resetForm}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 font-bold text-xs transition cursor-pointer shadow-2xs"
+              title="Kosongkan semua input formulir"
+            >
+              <RotateCcw className="h-3.5 w-3.5 text-slate-400" />
+              <span>Reset Form</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={onCancel}
@@ -1448,6 +1909,86 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
           </button>
         </div>
       </div>
+
+      {/* MODAL FULLSCREEN PREVIEW PDF DENGAN REACT PORTAL & Z-INDEX MAKSIMAL */}
+      {mounted &&
+        fullscreenPreview &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[999999] w-screen h-screen bg-slate-950 flex flex-col overflow-hidden animate-in fade-in duration-150 select-none"
+            role="dialog"
+            aria-modal="true"
+          >
+            {/* Header Toolbar Fullscreen */}
+            <div className="w-full px-5 py-3 bg-slate-900 text-white flex items-center justify-between border-b border-slate-800 shrink-0 shadow-lg">
+              <div className="flex items-center gap-3 truncate pr-4">
+                <div className="p-2 rounded-xl bg-rose-500/20 text-rose-400 border border-rose-500/30 shrink-0">
+                  <FileText className="h-5 w-5" />
+                </div>
+                <div className="truncate">
+                  <div className="flex items-center gap-2">
+                    <h3 className="font-extrabold text-sm truncate max-w-xl text-slate-100">
+                      {fullscreenPreview.title}
+                    </h3>
+                    <span className="hidden sm:inline-block px-2 py-0.5 rounded-full bg-blue-500/20 border border-blue-400/30 text-blue-300 font-bold text-[10px]">
+                      Fullscreen Preview
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-400 mt-0.5 flex items-center gap-2">
+                    <span>Dokumen Pendukung Pembayaran</span>
+                    <span className="text-slate-600">•</span>
+                    <span className="text-slate-400 hidden sm:inline">
+                      Tekan <kbd className="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 font-mono text-[10px] text-slate-300">Esc</kbd> untuk menutup
+                    </span>
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                <a
+                  href={fullscreenPreview.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition cursor-pointer shadow-xs"
+                  title="Buka dokumen di tab peramban baru"
+                >
+                  <ExternalLink className="h-3.5 w-3.5 text-slate-400" />
+                  <span className="hidden sm:inline">Tab Baru</span>
+                </a>
+
+                <a
+                  href={fullscreenPreview.url}
+                  download={fullscreenPreview.title}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition cursor-pointer shadow-xs"
+                  title="Unduh berkas PDF"
+                >
+                  <FileDown className="h-3.5 w-3.5 text-slate-400" />
+                  <span className="hidden sm:inline">Unduh</span>
+                </a>
+
+                <button
+                  type="button"
+                  onClick={() => setFullscreenPreview(null)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-rose-500/30 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition cursor-pointer shadow-xs"
+                  title="Tutup Preview Layar Penuh (Esc)"
+                >
+                  <X className="h-4 w-4" />
+                  <span>Tutup</span>
+                </button>
+              </div>
+            </div>
+
+            {/* True Fullscreen Iframe Viewer */}
+            <div className="flex-1 w-full h-full bg-slate-900 p-0 overflow-hidden">
+              <iframe
+                src={fullscreenPreview.url}
+                title={fullscreenPreview.title}
+                className="w-full h-full border-0 bg-white"
+              />
+            </div>
+          </div>,
+          document.body
+        )}
 
       <AlertDialog
         isOpen={Boolean(docToDeleteItem)}

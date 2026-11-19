@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS users (
     unit_kerja VARCHAR(100), -- Optional
     phone VARCHAR(20), -- Optional
     avatar_url VARCHAR(255),
+    passphrase VARCHAR(255) DEFAULT '123456',
     is_active BOOLEAN DEFAULT TRUE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
@@ -41,6 +42,7 @@ CREATE TABLE IF NOT EXISTS payment_documents (
     status VARCHAR(50) NOT NULL DEFAULT 'menunggu_verifikasi',
     catatan_revisi TEXT,
     catatan_verifikasi TEXT,
+    catatan_perbaikan TEXT,
     tanggal_verifikasi TIMESTAMP WITH TIME ZONE,
     verified_by_id INT REFERENCES users(id) ON DELETE SET NULL,
     
@@ -107,3 +109,40 @@ CREATE INDEX IF NOT EXISTS idx_audit_created_at ON audit_trails(created_at DESC)
 CREATE INDEX IF NOT EXISTS idx_attachments_doc_id ON document_attachments(document_id);
 CREATE INDEX IF NOT EXISTS idx_notifications_role ON notifications(target_role, is_read);
 CREATE INDEX IF NOT EXISTS idx_notifications_created_at ON notifications(created_at DESC);
+
+-- 6. Tabel Master Units
+CREATE TABLE IF NOT EXISTS master_units (
+    id SERIAL PRIMARY KEY,
+    nama VARCHAR(150) NOT NULL,
+    keterangan TEXT,
+    is_active BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_master_units_nama ON master_units(nama);
+
+-- 7. Tabel Master Jenis Dokumen
+CREATE TABLE IF NOT EXISTS master_jenis_dokumen (
+    id SERIAL PRIMARY KEY,
+    nama VARCHAR(150) NOT NULL,
+    keterangan TEXT,
+    is_active BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_master_jenis_dokumen_nama ON master_jenis_dokumen(nama);
+
+-- 8. Tabel Master Jenis Tagihan
+CREATE TABLE IF NOT EXISTS master_jenis_tagihan (
+    id SERIAL PRIMARY KEY,
+    nama VARCHAR(150) NOT NULL,
+    kategori VARCHAR(100) NOT NULL,
+    keterangan TEXT,
+    status VARCHAR(20) DEFAULT 'aktif',
+    is_active BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_master_jenis_tagihan_nama ON master_jenis_tagihan(nama);
+CREATE INDEX IF NOT EXISTS idx_master_jenis_tagihan_kategori ON master_jenis_tagihan(kategori);
+

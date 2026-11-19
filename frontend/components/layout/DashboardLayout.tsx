@@ -73,7 +73,7 @@ export default function DashboardLayout({
         onMobileClose={() => setMobileSidebarOpen(false)}
       />
 
-      <div className="flex flex-col flex-1 pt-14 md:ml-64 transition-all duration-300 min-h-screen relative z-10">
+      <div className="flex flex-col flex-1 pt-14 md:ml-64 transition-all duration-300 min-h-screen relative">
         <main className="flex-1 px-3 sm:px-5 md:px-6 py-4 w-full animate-in fade-in duration-200">
           {children}
         </main>

@@ -1,20 +1,19 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
-// Nama cookie untuk menyimpan sesi akses selama 2 hari
 const ACCESS_COOKIE_NAME = "sipanda_access_gate";
-const COOKIE_MAX_AGE = 2 * 24 * 60 * 60; // 2 hari (dalam detik)
+const COOKIE_MAX_AGE = 2 * 24 * 60 * 60; 
 
-// Token rahasia khusus (bisa diatur lewat process.env.APP_ACCESS_TOKEN)
 const REQUIRED_ACCESS_TOKEN = (process.env.APP_ACCESS_TOKEN || "k9XmQ2vLksdkhsdu3").trim();
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const { pathname, searchParams } = request.nextUrl;
 
   if (
     pathname.startsWith("/_next") ||
     pathname.startsWith("/api") ||
     pathname.startsWith("/static") ||
+    pathname.startsWith("/verify") ||
     pathname === "/blocked" ||
     pathname.includes(".")
   ) {

@@ -47,8 +47,8 @@ class MasterController {
   // ===================== JENIS DOKUMEN =====================
   async getJenisDokumen(req, res) {
     try {
-      const { search } = req.query;
-      const docs = await masterService.getAllJenisDokumen({ search });
+      const { search, limit, offset } = req.query;
+      const docs = await masterService.getAllJenisDokumen({ search, limit, offset });
       return successResponse(res, 'Data jenis dokumen berhasil diambil.', docs);
     } catch (err) {
       return errorResponse(res, err.message, 500);
@@ -81,6 +81,132 @@ class MasterController {
       const { id } = req.params;
       await masterService.deleteJenisDokumen(parseInt(id, 10));
       return successResponse(res, 'Jenis dokumen berhasil dihapus.');
+    } catch (err) {
+      return errorResponse(res, err.message, 400);
+    }
+  }
+
+  // ===================== JENIS PEMBAYARAN =====================
+  async getJenisPembayaran(req, res) {
+    try {
+      const { search, limit, offset } = req.query;
+      const docs = await masterService.getAllJenisPembayaran({ search, limit, offset });
+      return successResponse(res, 'Data jenis pembayaran berhasil diambil.', docs);
+    } catch (err) {
+      return errorResponse(res, err.message, 500);
+    }
+  }
+
+  async createJenisPembayaran(req, res) {
+    try {
+      const { nama, keterangan, is_active } = req.body;
+      const newPayment = await masterService.createJenisPembayaran({ nama, keterangan, is_active });
+      return successResponse(res, 'Jenis pembayaran berhasil ditambahkan.', newPayment, 201);
+    } catch (err) {
+      return errorResponse(res, err.message, 400);
+    }
+  }
+
+  async updateJenisPembayaran(req, res) {
+    try {
+      const { id } = req.params;
+      const { nama, keterangan, is_active } = req.body;
+      const updated = await masterService.updateJenisPembayaran(parseInt(id, 10), { nama, keterangan, is_active });
+      return successResponse(res, 'Jenis pembayaran berhasil diperbarui.', updated);
+    } catch (err) {
+      return errorResponse(res, err.message, 400);
+    }
+  }
+
+  async deleteJenisPembayaran(req, res) {
+    try {
+      const { id } = req.params;
+      await masterService.deleteJenisPembayaran(parseInt(id, 10));
+      return successResponse(res, 'Jenis pembayaran berhasil dihapus.');
+    } catch (err) {
+      return errorResponse(res, err.message, 400);
+    }
+  }
+
+  // ===================== JENIS TAGIHAN =====================
+  async getJenisTagihan(req, res) {
+    try {
+      const { search, kategori, status } = req.query;
+      const data = await masterService.getAllJenisTagihan({ search, kategori, status });
+      return successResponse(res, 'Data jenis tagihan berhasil diambil.', data);
+    } catch (err) {
+      return errorResponse(res, err.message, 500);
+    }
+  }
+
+  async createJenisTagihan(req, res) {
+    try {
+      const { nama, kategori, keterangan, status, is_active } = req.body;
+      const newTagihan = await masterService.createJenisTagihan({ nama, kategori, keterangan, status, is_active });
+      return successResponse(res, 'Jenis tagihan berhasil ditambahkan.', newTagihan, 201);
+    } catch (err) {
+      return errorResponse(res, err.message, 400);
+    }
+  }
+
+  async updateJenisTagihan(req, res) {
+    try {
+      const { id } = req.params;
+      const { nama, kategori, keterangan, status, is_active } = req.body;
+      const updatedTagihan = await masterService.updateJenisTagihan(parseInt(id, 10), { nama, kategori, keterangan, status, is_active });
+      return successResponse(res, 'Jenis tagihan berhasil diperbarui.', updatedTagihan);
+    } catch (err) {
+      return errorResponse(res, err.message, 400);
+    }
+  }
+
+  async deleteJenisTagihan(req, res) {
+    try {
+      const { id } = req.params;
+      await masterService.deleteJenisTagihan(parseInt(id, 10));
+      return successResponse(res, 'Jenis tagihan berhasil dihapus.');
+    } catch (err) {
+      return errorResponse(res, err.message, 400);
+    }
+  }
+
+  // ===================== KATEGORI =====================
+  async getKategori(req, res) {
+    try {
+      const { search, status, limit, offset } = req.query;
+      const data = await masterService.getAllKategori({ search, status, limit, offset });
+      return successResponse(res, 'Data master kategori berhasil diambil.', data);
+    } catch (err) {
+      return errorResponse(res, err.message, 500);
+    }
+  }
+
+  async createKategori(req, res) {
+    try {
+      const { nama, jenis_dokumen, status, is_active } = req.body;
+      const newKategori = await masterService.createKategori({ nama, jenis_dokumen, status, is_active });
+      return successResponse(res, 'Kategori berhasil ditambahkan.', newKategori, 201);
+    } catch (err) {
+      return errorResponse(res, err.message, 400);
+    }
+  }
+
+  async updateKategori(req, res) {
+    try {
+      const { id } = req.params;
+      const { nama, jenis_dokumen, status, is_active } = req.body;
+      const updatedKategori = await masterService.updateKategori(parseInt(id, 10), { nama, jenis_dokumen, status, is_active });
+      return successResponse(res, 'Kategori berhasil diperbarui.', updatedKategori);
+    } catch (err) {
+      return errorResponse(res, err.message, 400);
+    }
+  }
+
+  async deleteKategori(req, res) {
+    try {
+      const { id } = req.params;
+      await masterService.deleteKategori(parseInt(id, 10));
+      return successResponse(res, 'Kategori berhasil dihapus.');
     } catch (err) {
       return errorResponse(res, err.message, 400);
     }

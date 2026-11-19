@@ -43,7 +43,7 @@ export default function MasterRoute() {
           </div>
         }
       >
-        <MasterDataView />
+        <MasterDataView onShowToast={addToast} />
       </React.Suspense>
     </DashboardLayout>
   );

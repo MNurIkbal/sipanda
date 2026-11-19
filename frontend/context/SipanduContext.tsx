@@ -8,6 +8,7 @@ import { VerifyModal } from "@/features/verification/VerifyModal";
 import { RevisiModal } from "@/features/documents/RevisiModal";
 import { DocumentDetailModal } from "@/features/documents/DocumentDetailModal";
 import { useRouter } from "next/navigation";
+import Swal from "sweetalert2";
 
 interface SipanduContextType {
   currentUser: User | null;
@@ -43,7 +44,7 @@ interface SipanduContextType {
   createDocument: (formData: FormData) => Promise<boolean>;
   updateDocument: (docId: number, formData: FormData) => Promise<boolean>;
   deleteDocument: (doc: PaymentDocument) => Promise<boolean>;
-  verifyDocument: (action: "approve" | "reject", message: string) => Promise<boolean>;
+  verifyDocument: (action: "approve" | "reject", message: string, passphrase?: string) => Promise<boolean>;
   submitRevisi: (formData: FormData) => Promise<boolean>;
   advanceStage: (nextStage: string, stageLabel: string, customNote?: string) => Promise<boolean>;
 }
@@ -609,7 +610,7 @@ export const SipanduProvider: React.FC<{ children: ReactNode }> = ({ children })
     }
   };
 
-  const verifyDocument = async (action: "approve" | "reject", message: string): Promise<boolean> => {
+  const verifyDocument = async (action: "approve" | "reject", message: string, passphrase?: string): Promise<boolean> => {
     if (!selectedDoc) return false;
     try {
       setLoading(true);
@@ -619,6 +620,7 @@ export const SipanduProvider: React.FC<{ children: ReactNode }> = ({ children })
         verifier_name: currentUser?.full_name,
         verifier_role: currentUser?.role,
         verifier_id: currentUser?.id.toString(),
+        passphrase,
       });
       if (res.success) {
         const updatedDoc = res.data || {
@@ -639,8 +641,30 @@ export const SipanduProvider: React.FC<{ children: ReactNode }> = ({ children })
 
         if (action === "approve") {
           addToast("success", "Dokumen Disetujui", "Dokumen telah diverifikasi dan berstatus Disetujui!");
+          Swal.fire({
+            icon: "success",
+            title: "Verifikasi Berhasil Disetujui",
+            text: "Dokumen berhasil diverifikasi dan disetujui secara digital oleh Biro 01 Keuangan.",
+            confirmButtonColor: "#059669",
+            confirmButtonText: "Selesai",
+            customClass: {
+              popup: "rounded-2xl shadow-2xl",
+              confirmButton: "rounded-xl font-bold px-5 py-2.5 text-xs shadow-md cursor-pointer",
+            },
+          });
         } else {
           addToast("warning", "Dokumen Ditolak", "Dokumen telah ditolak dan dikembalikan ke PPK untuk diperbaiki.");
+          Swal.fire({
+            icon: "warning",
+            title: "Dokumen Ditolak & Dikembalikan",
+            text: "Dokumen telah ditolak dan dikembalikan ke PPK untuk dilakukan revisi berkas.",
+            confirmButtonColor: "#e11d48",
+            confirmButtonText: "Selesai",
+            customClass: {
+              popup: "rounded-2xl shadow-2xl",
+              confirmButton: "rounded-xl font-bold px-5 py-2.5 text-xs shadow-md cursor-pointer",
+            },
+          });
         }
         setShowVerifyModal(false);
         await fetchAllData();

@@ -102,7 +102,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onMobileCl
       label: "Master Data",
       icon: Database,
       badge: null,
-      description: "Unit kerja & jenis dokumen",
+      description: "Unit, jenis pembayaran & tagihan",
       match: (path: string) => path.startsWith("/master"),
     },
   ];

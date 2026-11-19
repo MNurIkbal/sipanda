@@ -98,6 +98,7 @@ export const getDocumentTimelineSteps = (doc: PaymentDocument, docAuditLogs: Aud
         : doc.status !== "draft" && doc.status !== "submit_dokumen"
         ? formatDateTimeID(doc.updated_at || doc.created_at)
         : null,
+      userName: reviewLog?.user_name || null,
     },
     ...(hasEverBeenRejected
       ? [
@@ -140,6 +141,7 @@ export const getDocumentTimelineSteps = (doc: PaymentDocument, docAuditLogs: Aud
                 : reviewLog?.created_at
                 ? formatDateTimeID(reviewLog.created_at)
                 : null,
+            userName: reviewLog?.user_name || null,
           },
         ]
       : []),
@@ -631,6 +633,14 @@ export const MonitoringProcessView: React.FC<MonitoringProcessViewProps> = ({
                           {(step as any).date && (
                             <p className="text-[10px] text-slate-400 mt-0.5 font-medium">
                               {(step as any).date}
+                            </p>
+                          )}
+                          {(step as any).userName && (
+                            <p className="text-[10px] text-slate-600 font-semibold mt-0.5 flex items-center gap-1">
+                              <span className="text-slate-400 font-normal">Oleh:</span>
+                              <span className="text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded border border-blue-100">
+                                {(step as any).userName}
+                              </span>
                             </p>
                           )}
                         </div>

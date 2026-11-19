@@ -1,4 +1,74 @@
 import { PaymentDocument } from "@/types/sipandu.types";
+import QRCode from "qrcode";
+import { GARUDA_ICON_BASE64 } from "@/lib/garudaBase64";
+import { encryptDocId } from "@/lib/cryptoId";
+
+export function numberToIndonesianWords(n: number): string {
+  const units = ["", "Satu", "Dua", "Tiga", "Empat", "Lima", "Enam", "Tujuh", "Delapan", "Sembilan", "Sepuluh", "Sebelas"];
+  n = Math.floor(Math.abs(n));
+  if (n < 12) return units[n];
+  if (n < 20) return `${units[n - 10]} Belas`;
+  if (n < 100) return `${units[Math.floor(n / 10)]} Puluh${n % 10 !== 0 ? ` ${units[n % 10]}` : ""}`;
+  if (n < 200) return `Seratus${n % 100 !== 0 ? ` ${numberToIndonesianWords(n % 100)}` : ""}`;
+  if (n < 1000) return `${units[Math.floor(n / 100)]} Ratus${n % 100 !== 0 ? ` ${numberToIndonesianWords(n % 100)}` : ""}`;
+  if (n < 2000) return `Seribu${n % 1000 !== 0 ? ` ${numberToIndonesianWords(n % 1000)}` : ""}`;
+  if (n < 1000000) return `${numberToIndonesianWords(Math.floor(n / 1000))} Ribu${n % 1000 !== 0 ? ` ${numberToIndonesianWords(n % 1000)}` : ""}`;
+  if (n < 1000000000) return `${numberToIndonesianWords(Math.floor(n / 1000000))} Juta${n % 1000000 !== 0 ? ` ${numberToIndonesianWords(n % 1000000)}` : ""}`;
+  if (n < 1000000000000) return `${numberToIndonesianWords(Math.floor(n / 1000000000))} Miliar${n % 1000000000 !== 0 ? ` ${numberToIndonesianWords(n % 1000000000)}` : ""}`;
+  if (n < 1000000000000000) return `${numberToIndonesianWords(Math.floor(n / 1000000000000))} Triliun${n % 1000000000000 !== 0 ? ` ${numberToIndonesianWords(n % 1000000000000)}` : ""}`;
+  return String(n);
+}
+
+export function formatRupiahTerbilang(val: string | number): string {
+  if (val === undefined || val === null || val === "") return "";
+  // Bersihkan karakter non-digit selain koma/titik jika ada
+  let num: number;
+  if (typeof val === "number") {
+    num = Math.floor(val);
+  } else {
+    // String, misalnya "134.259.000", "Rp 134.259.000", "134259000"
+    const cleaned = val.replace(/[^0-9]/g, "");
+    num = parseInt(cleaned, 10);
+  }
+  if (isNaN(num) || num <= 0) return "";
+  const words = numberToIndonesianWords(num);
+  return `${words} Rupiah`;
+}
+
+export const INDONESIAN_DAYS = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
+export const INDONESIAN_MONTHS = [
+  "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+  "Juli", "Agustus", "September", "Oktober", "November", "Desember"
+];
+
+export function convertIndonesianDateDetails(dateStr: string) {
+  if (!dateStr) return null;
+  // Parse date string (format YYYY-MM-DD)
+  const parts = dateStr.split("-");
+  let d: Date;
+  if (parts.length === 3) {
+    d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+  } else {
+    d = new Date(dateStr);
+  }
+  if (isNaN(d.getTime())) return null;
+
+  const dayIndex = d.getDay();
+  const dateNum = d.getDate();
+  const monthIndex = d.getMonth();
+  const yearNum = d.getFullYear();
+
+  return {
+    hari: INDONESIAN_DAYS[dayIndex] || "Senin",
+    tanggalTerbilang: numberToIndonesianWords(dateNum),
+    bulanTerbilang: INDONESIAN_MONTHS[monthIndex] || "Januari",
+    tahunTerbilang: numberToIndonesianWords(yearNum),
+    formattedDate: `${INDONESIAN_DAYS[dayIndex]}, ${dateNum} ${INDONESIAN_MONTHS[monthIndex]} ${yearNum}`,
+    standardDate: `${dateNum} ${INDONESIAN_MONTHS[monthIndex]} ${yearNum}`,
+    yearNum,
+    monthName: INDONESIAN_MONTHS[monthIndex],
+  };
+}
 
 export type GeneratorType = "BAST" | "BAP" | "BAPP" | "PPD";
 
@@ -9,18 +79,51 @@ export function getDefaultTitle(type: GeneratorType) {
   return "BERITA ACARA PENYELESAIAN PEKERJAAN";
 }
 
-export function printOfficialDoc(doc: PaymentDocument, type: GeneratorType, customData?: any) {
+export async function printOfficialDoc(doc: PaymentDocument, type: GeneratorType, customData?: any) {
   const savedData = customData || doc.official_docs_data?.[type]?.formData || {};
+
+  // Generate QR Code untuk tanda tangan digital dokumen resmi
+  const isApproved =
+    doc.status === "lengkap_valid" ||
+    doc.status === "disetujui" ||
+    doc.status === "sedang_diproses" ||
+    doc.status === "pengajuan_kppn" ||
+    doc.status === "menunggu_pencairan" ||
+    doc.status === "dana_cair" ||
+    doc.status === "selesai";
+
+  let qrCodeDataUrl = "";
+  if (isApproved && typeof window !== "undefined") {
+    try {
+      // Enkripsi ID dokumen agar tidak tampak angka ID asli pada URL yang tertera di QR Code
+      const encryptedToken = encryptDocId(doc.id);
+      const verifyUrl = `${window.location.origin}/verify/${encryptedToken}`;
+      qrCodeDataUrl = await QRCode.toDataURL(verifyUrl, {
+        width: 140,
+        margin: 1,
+        errorCorrectionLevel: "H",
+      });
+    } catch (e) {
+      console.error("Gagal generate QRCode untuk cetak berkas resmi:", e);
+    }
+  }
 
   const instansi = savedData.instansi || "BADAN INTELIJEN NEGARA";
   const judulSurat = savedData.judulSurat || getDefaultTitle(type);
   const nomorDokumen = savedData.nomorDokumen || `${type}-${doc.id || "2079"} / IX / 2024`;
   const namaPekerjaan = savedData.namaPekerjaan || doc.perihal || doc.nama_kegiatan || "PEKERJAAN PEMELIHARAAN DAN PERAWATAN JARINGAN DOKUMENTASI DAN INFORMASI HUKUM (JDIH)";
   const bebanDipa = savedData.bebanDipa || "ATAS BEBAN DIPA BIN TAHUN ANGGARAN 2024";
-  const hari = savedData.hari || "Senin";
-  const tanggalTerbilang = savedData.tanggalTerbilang || "Tiga Puluh";
-  const bulanTerbilang = savedData.bulanTerbilang || "September";
-  const tahunTerbilang = savedData.tahunTerbilang || "Dua Ribu Dua Puluh Empat";
+
+  // Tanggal Pelaksanaan
+  const convertedDate = savedData.tanggalPelaksanaan
+    ? convertIndonesianDateDetails(savedData.tanggalPelaksanaan)
+    : null;
+
+  const hari = convertedDate?.hari || savedData.hari || "Senin";
+  const tanggalTerbilang = convertedDate?.tanggalTerbilang || savedData.tanggalTerbilang || "Tiga Puluh";
+  const bulanTerbilang = convertedDate?.bulanTerbilang || savedData.bulanTerbilang || "September";
+  const tahunTerbilang = convertedDate?.tahunTerbilang || savedData.tahunTerbilang || "Dua Ribu Dua Puluh Empat";
+  const tanggalPelaksanaanFormatText = convertedDate?.formattedDate || `${hari}, ${tanggalTerbilang} ${bulanTerbilang} ${tahunTerbilang}`;
   const pihak1Nama = savedData.pihak1Nama || doc.ppk_name || "Edy Susanto, S.H., M.H.";
   const pihak1Jabatan = savedData.pihak1Jabatan || "Pejabat Pembuat Komitmen BIN";
   const pihak1Alamat = savedData.pihak1Alamat || "Jalan Seno Raya Pejaten Timur Pasar Minggu Jakarta Selatan";
@@ -51,7 +154,7 @@ export function printOfficialDoc(doc: PaymentDocument, type: GeneratorType, cust
   ];
   const bapPeriodePembayaran = savedData.bapPeriodePembayaran || "bulan September s/d November 2024";
   const bapNilaiPembayaranAngka = savedData.bapNilaiPembayaranAngka || (doc.nilai_pembayaran ? new Intl.NumberFormat("id-ID").format(doc.nilai_pembayaran) : "134.259.000");
-  const bapNilaiPembayaranTerbilang = savedData.bapNilaiPembayaranTerbilang || "Seratus tiga puluh empat juta dua ratus lima puluh sembilan ribu rupiah";
+  const bapNilaiPembayaranTerbilang = formatRupiahTerbilang(bapNilaiPembayaranAngka) || savedData.bapNilaiPembayaranTerbilang || "Seratus Tiga Puluh Empat Juta Dua Ratus Lima Puluh Sembilan Ribu Rupiah";
   const bapKppn = savedData.bapKppn || "Kantor Pelayanan Perbendaharaan Negara (KPPN) Jakarta V";
   const bapNilaiKontrak = savedData.bapNilaiKontrak || "537.036.000,-";
   const bapNilaiBapLalu = savedData.bapNilaiBapLalu || "358.024.000,-";
@@ -108,119 +211,151 @@ export function printOfficialDoc(doc: PaymentDocument, type: GeneratorType, cust
       <style>
         @page {
           size: A4 portrait;
-          margin: 12mm 18mm 12mm 18mm;
+          margin: 18mm 20mm 18mm 20mm;
         }
         * {
           box-sizing: border-box;
         }
         body {
           font-family: Arial, "Helvetica Neue", Helvetica, sans-serif;
-          color: #000;
-          line-height: 1.25;
-          font-size: 10pt;
+          color: #111;
+          line-height: 1.4;
+          font-size: 10.5pt;
           margin: 0;
           padding: 0;
         }
         .header-instansi {
-          font-size: 10pt;
+          font-size: 11pt;
           font-weight: bold;
-          margin-bottom: 12px;
+          margin-bottom: 22px;
           letter-spacing: 0.5px;
+          text-transform: uppercase;
         }
         .title-section {
           text-align: center;
-          margin-bottom: 14px;
+          margin-bottom: 22px;
         }
         .main-title {
-          font-size: 11pt;
+          font-size: 12pt;
           font-weight: bold;
           text-decoration: underline;
-          margin-bottom: 3px;
+          margin-bottom: 5px;
+          letter-spacing: 0.3px;
         }
         .doc-num {
-          font-size: 10pt;
+          font-size: 10.5pt;
           font-weight: bold;
-          margin-bottom: 4px;
+          margin-bottom: 5px;
         }
         .tentang {
-          font-size: 10pt;
-          margin-bottom: 3px;
+          font-size: 10.5pt;
+          margin-bottom: 5px;
         }
         .pekerjaan-title {
-          font-size: 10pt;
+          font-size: 10.5pt;
           font-weight: bold;
           text-transform: uppercase;
           max-width: 90%;
-          margin: 0 auto 3px auto;
+          margin: 0 auto 5px auto;
+          line-height: 1.35;
         }
         .beban-dipa {
-          font-size: 10pt;
+          font-size: 10.5pt;
           font-weight: bold;
           text-transform: uppercase;
+          line-height: 1.35;
         }
         .p-intro {
           text-align: justify;
-          margin-top: 10px;
-          margin-bottom: 6px;
+          margin-top: 14px;
+          margin-bottom: 12px;
+          line-height: 1.45;
+        }
+        .party-block {
+          margin-bottom: 14px;
         }
         .party-table {
           width: 100%;
-          margin-left: 15px;
-          margin-bottom: 4px;
-          font-size: 10pt;
           border-collapse: collapse;
+          margin-bottom: 4px;
+          font-size: 10.5pt;
         }
         .party-table td {
           vertical-align: top;
-          padding: 1px 0;
+          padding: 2.5px 0;
+          line-height: 1.35;
         }
         .col-num {
-          width: 85px;
+          width: 32px;
+          text-align: left;
+        }
+        .col-label {
+          width: 80px;
         }
         .col-colon {
-          width: 14px;
+          width: 18px;
           text-align: center;
         }
         .party-closing {
-          margin-bottom: 8px;
-          text-align: justify;
-        }
-        .list-dasar {
+          margin-left: 32px;
           margin-top: 4px;
-          margin-bottom: 8px;
-          padding-left: 20px;
-        }
-        .list-dasar li {
-          margin-bottom: 2px;
+          margin-bottom: 10px;
           text-align: justify;
+          line-height: 1.4;
         }
         .paragraph {
           text-align: justify;
-          margin-bottom: 7px;
+          margin-bottom: 10px;
+          line-height: 1.45;
+        }
+        .point-item {
+          display: flex;
+          align-items: flex-start;
+          margin-bottom: 10px;
+          text-align: justify;
+          line-height: 1.45;
+        }
+        .point-num {
+          width: 24px;
+          flex-shrink: 0;
+          font-weight: normal;
+        }
+        .point-body {
+          flex: 1;
+        }
+        .list-dasar {
+          margin-top: 4px;
+          margin-bottom: 10px;
+          padding-left: 20px;
+        }
+        .list-dasar li {
+          margin-bottom: 4px;
+          text-align: justify;
+          line-height: 1.4;
         }
         .item-summary {
           margin-left: 10px;
-          margin-bottom: 8px;
+          margin-bottom: 12px;
         }
         .item-summary table {
-          font-size: 10pt;
+          font-size: 10.5pt;
           border-collapse: collapse;
         }
         .item-summary td {
-          padding: 1px 0;
+          padding: 2px 0;
           vertical-align: top;
         }
         .table-bap {
           width: 100%;
           border-collapse: collapse;
-          margin-top: 8px;
-          margin-bottom: 12px;
+          margin-top: 10px;
+          margin-bottom: 14px;
           font-size: 10pt;
           page-break-inside: auto;
         }
         .table-bap th, .table-bap td {
           border: 1px solid #000;
-          padding: 5px 8px;
+          padding: 6px 8px;
           vertical-align: top;
           line-height: 1.35;
         }
@@ -232,31 +367,69 @@ export function printOfficialDoc(doc: PaymentDocument, type: GeneratorType, cust
           width: 100%;
           border-collapse: collapse;
           border: 1px solid #000;
-          margin-bottom: 12px;
+          margin-bottom: 14px;
         }
         .table-header-bap td, .table-header-bap th {
           border: 1px solid #000;
-          padding: 6px 10px;
+          padding: 8px 10px;
           vertical-align: middle;
         }
         .table-ppd {
           width: 100%;
           border-collapse: collapse;
           margin-top: 10px;
-          margin-bottom: 12px;
+          margin-bottom: 14px;
           font-size: 10pt;
         }
         .table-ppd th, .table-ppd td {
           border: 1px solid #000;
-          padding: 4px 8px;
+          padding: 5px 8px;
           vertical-align: top;
           line-height: 1.35;
         }
         .ttd-section {
           width: 100%;
-          margin-top: 24px;
+          margin-top: 36px;
           border-collapse: collapse;
           page-break-inside: avoid;
+        }
+        .ttd-col {
+          width: 50%;
+          text-align: center;
+          vertical-align: top;
+          font-size: 10.5pt;
+          line-height: 1.35;
+        }
+        .ttd-space {
+          height: 65px;
+        }
+        .ttd-qr-container {
+          position: relative;
+          display: inline-block;
+          width: 95px;
+          height: 95px;
+          margin: 6px auto;
+        }
+        .ttd-qr-img {
+          width: 95px;
+          height: 95px;
+          display: block;
+        }
+        .ttd-garuda-overlay {
+          position: absolute;
+          top: 50%;
+          left: 50%;
+          transform: translate(-50%, -50%);
+          width: 28px;
+          height: 28px;
+          object-fit: contain;
+          background: transparent;
+          border: none;
+          box-shadow: none;
+          padding: 0;
+        }
+        .ttd-name {
+          font-weight: bold;
         }
         @media print {
           html, body {
@@ -425,63 +598,81 @@ export function printOfficialDoc(doc: PaymentDocument, type: GeneratorType, cust
         Pada hari ini <strong>${hari}</strong> tanggal <strong>${tanggalTerbilang}</strong> bulan <strong>${bulanTerbilang}</strong> tahun <strong>${tahunTerbilang}</strong>, yang bertanda tangan di bawah ini :
       </div>
 
-      <table class="party-table">
-        <tr>
-          <td class="col-num">1. Nama</td>
-          <td class="col-colon">:</td>
-          <td><strong>${pihak1Nama}</strong></td>
-        </tr>
-        <tr>
-          <td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Jabatan</td>
-          <td class="col-colon">:</td>
-          <td>${pihak1Jabatan}</td>
-        </tr>
-        <tr>
-          <td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Alamat</td>
-          <td class="col-colon">:</td>
-          <td>${pihak1Alamat}</td>
-        </tr>
-      </table>
-      <div class="party-closing">
-        Dalam hal ini bertindak untuk dan atas nama <strong>${pihak1AtasNama}</strong>
+      <!-- Pihak 1 (PPK) -->
+      <div class="party-block">
+        <table class="party-table">
+          <tr>
+            <td class="col-num">1.</td>
+            <td class="col-label">Nama</td>
+            <td class="col-colon">:</td>
+            <td><strong>${pihak1Nama}</strong></td>
+          </tr>
+          <tr>
+            <td></td>
+            <td class="col-label">Jabatan</td>
+            <td class="col-colon">:</td>
+            <td>${pihak1Jabatan}</td>
+          </tr>
+          <tr>
+            <td></td>
+            <td class="col-label">Alamat</td>
+            <td class="col-colon">:</td>
+            <td>${pihak1Alamat}</td>
+          </tr>
+        </table>
+        <div class="party-closing">
+          Dalam hal ini bertindak untuk dan atas nama <strong>${pihak1AtasNama}</strong>
+        </div>
       </div>
 
-      <table class="party-table">
-        <tr>
-          <td class="col-num">2. Nama</td>
-          <td class="col-colon">:</td>
-          <td><strong>${pihak2Nama}</strong></td>
-        </tr>
-        <tr>
-          <td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Jabatan</td>
-          <td class="col-colon">:</td>
-          <td>${pihak2Jabatan}</td>
-        </tr>
-        <tr>
-          <td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Alamat</td>
-          <td class="col-colon">:</td>
-          <td>${pihak2Alamat}</td>
-        </tr>
-      </table>
-      <div class="party-closing">
-        Dalam hal ini bertindak untuk dan atas nama <strong>${pihak2AtasNama}</strong>
+      <!-- Pihak 2 (Penyedia) -->
+      <div class="party-block">
+        <table class="party-table">
+          <tr>
+            <td class="col-num">2.</td>
+            <td class="col-label">Nama</td>
+            <td class="col-colon">:</td>
+            <td><strong>${pihak2Nama}</strong></td>
+          </tr>
+          <tr>
+            <td></td>
+            <td class="col-label">Jabatan</td>
+            <td class="col-colon">:</td>
+            <td>${pihak2Jabatan}</td>
+          </tr>
+          <tr>
+            <td></td>
+            <td class="col-label">Alamat</td>
+            <td class="col-colon">:</td>
+            <td>${pihak2Alamat}</td>
+          </tr>
+        </table>
+        <div class="party-closing">
+          Dalam hal ini bertindak untuk dan atas nama <strong>${pihak2AtasNama}</strong>
+        </div>
       </div>
 
       ${type === "BAST"
       ? `
-      <div class="paragraph" style="margin-top: 10px; margin-bottom: 8px;">
+      <div class="paragraph" style="margin-top: 14px; margin-bottom: 10px;">
         Dengan ini <strong>PPK</strong> dan <strong>PENYEDIA</strong> menyatakan sebagai berikut :
       </div>
 
-      <div class="paragraph" style="margin-left: 5px; margin-bottom: 8px;">
-        1. <strong>PENYEDIA</strong> menyerahkan kepada <strong>PPK</strong> sebesar <strong>${presentasePenyedia}</strong> <strong>${namaPekerjaan}</strong>, ${bastPeriodePekerjaan} berdasarkan Berita Acara Penyelesaian Pekerjaan Nomor : ${bastPenyelesaianNomor} tanggal ${bastPenyelesaianTanggal}.
+      <div class="point-item">
+        <div class="point-num">1.</div>
+        <div class="point-body">
+          <strong>PENYEDIA</strong> menyerahkan kepada <strong>PPK</strong> sebesar <strong>${presentasePenyedia}</strong> <strong>${namaPekerjaan}</strong>, ${bastPeriodePekerjaan} berdasarkan Berita Acara Penyelesaian Pekerjaan Nomor : ${bastPenyelesaianNomor} tanggal ${bastPenyelesaianTanggal}.
+        </div>
       </div>
 
-      <div class="paragraph" style="margin-left: 5px; margin-bottom: 12px;">
-        2. <strong>PPK</strong> menerima dari <strong>PENYEDIA</strong> sebesar <strong>${presentasePenyedia}</strong> dan telah diperiksa dalam keadaan baik pekerjaan tersebut yang dilaksanakan berdasarkan Berita Acara Penyelesaian Pekerjaan Nomor : ${bastPenyelesaianNomor} tanggal ${bastPenyelesaianTanggal}.
+      <div class="point-item">
+        <div class="point-num">2.</div>
+        <div class="point-body">
+          <strong>PPK</strong> menerima dari <strong>PENYEDIA</strong> sebesar <strong>${presentasePenyedia}</strong> dan telah diperiksa dalam keadaan baik pekerjaan tersebut yang dilaksanakan berdasarkan Berita Acara Penyelesaian Pekerjaan Nomor : ${bastPenyelesaianNomor} tanggal ${bastPenyelesaianTanggal}.
+        </div>
       </div>
 
-      <div class="paragraph">
+      <div class="paragraph" style="margin-top: 12px; margin-bottom: 16px;">
         Demikian Berita Acara Serah Terima Pekerjaan ini dibuat dengan sesungguhnya dan ditanda tangani oleh kedua pihak untuk dipergunakan sebagaimana mestinya.
       </div>
       `
@@ -613,19 +804,28 @@ export function printOfficialDoc(doc: PaymentDocument, type: GeneratorType, cust
 
       <table class="ttd-section">
         <tr>
-          <td style="width: 50%; text-align: center; vertical-align: top;">
+          <td class="ttd-col">
             <div style="font-weight: bold;">Untuk dan atas nama</div>
             <div style="font-weight: bold;">${ttdKiriJabatan1}</div>
             <div style="font-weight: bold;">${ttdKiriJabatan2}</div>
-            <div style="height: 60px;"></div>
-            <div style="font-weight: bold;">${ttdKiriNama}</div>
+            ${
+              qrCodeDataUrl
+                ? `
+            <div class="ttd-qr-container">
+              <img src="${qrCodeDataUrl}" alt="QR Code Tanda Tangan" class="ttd-qr-img" />
+              <img src="${GARUDA_ICON_BASE64}" alt="Garuda" class="ttd-garuda-overlay" />
+            </div>
+            `
+                : `<div class="ttd-space"></div>`
+            }
+            <div class="ttd-name">${ttdKiriNama}</div>
           </td>
-          <td style="width: 50%; text-align: center; vertical-align: top;">
+          <td class="ttd-col">
             <div style="font-weight: bold;">Untuk dan atas nama</div>
             <div style="font-weight: bold;">${ttdKananInstansi}</div>
             <div style="font-weight: bold;">${ttdKananJabatan}</div>
-            <div style="height: 60px;"></div>
-            <div style="font-weight: bold;">${ttdKananNama}</div>
+            <div class="ttd-space"></div>
+            <div class="ttd-name">${ttdKananNama}</div>
           </td>
         </tr>
       </table>

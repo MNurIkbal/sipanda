@@ -14,6 +14,7 @@ import {
   CheckCircle2,
   FileSpreadsheet,
   Printer,
+  Edit,
   Sparkles,
   MoreVertical,
   Send,
@@ -79,10 +80,6 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
 
   // Loading kirim ke Biro 01
   const [submittingDocId, setSubmittingDocId] = useState<number | null>(null);
-
-  // Dialog Alert State untuk Reset Dokumen
-  const [docToReset, setDocToReset] = useState<PaymentDocument | null>(null);
-  const [isResetting, setIsResetting] = useState(false);
 
   // Handle filter tanggal dengan skema validasi
   const handleStartDateChange = (val: string) => {
@@ -241,45 +238,9 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
     }
   };
 
-  // Buka konfirmasi reset berkas resmi (BAST, BAP, BAPP)
-  const handleOpenResetDialog = (doc: PaymentDocument) => {
-    setOpenDropdownId(null);
-    setDocToReset(doc);
-  };
-
-  // Konfirmasi eksekusi reset berkas resmi
-  const handleConfirmResetDocs = async () => {
-    if (!docToReset) return;
-    try {
-      setIsResetting(true);
-      const res = await sipanduApi.resetOfficialDocs(docToReset.id, {
-        user_name: currentUser?.full_name,
-        user_role: currentUser?.role,
-      });
-      if (res.success) {
-        setDocToReset(null);
-        await fetchDocumentsFromApi();
-        if (onRefresh) onRefresh();
-        if (onShowToast) {
-          onShowToast("success", "Dokumen Direset", "Berkas resmi BAST, BAP, dan BAPP berhasil direset. Form generator dapat dibuka kembali.");
-        }
-      } else {
-        if (onShowToast) {
-          onShowToast("error", "Gagal Reset", res.message || "Gagal mereset berkas");
-        }
-      }
-    } catch (err: any) {
-      if (onShowToast) {
-        onShowToast("error", "Error", err.message || "Terjadi kesalahan");
-      }
-    } finally {
-      setIsResetting(false);
-    }
-  };
-
   // Print berkas resmi (BAST, BAP, BAPP) dan otomatis ubah status ke 'review' jika dibuka oleh Biro 01
   const handlePrintDoc = async (doc: PaymentDocument, type: GeneratorType) => {
-    printOfficialDoc(doc, type);
+    await printOfficialDoc(doc, type);
     setOpenDropdownId(null);
 
     if (
@@ -525,6 +486,8 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
                 documents.map((doc, idx) => {
                   const allThreeGenerated = Boolean(doc.bast_generated && doc.bap_generated && doc.bapp_generated);
                   const isSubmitted = doc.status !== "draft";
+                  // Tombol edit berkas resmi boleh muncul jika statusnya draft atau ditolak/dikembalikan agar PPK bisa merevisi dan generate ulang
+                  const canEditOfficialDocs = doc.status === "draft" || doc.status === "dikembalikan" || doc.status === "ditolak";
 
                   return (
                     <tr key={doc.id} className="hover:bg-blue-50/50 group transition duration-150">
@@ -584,7 +547,7 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
                         </span>
                       </td>
 
-                      {/* Status Berkas Resmi (BAST, BAP, BAPP, PPD) */}
+                      {/* Status Berkas Resmi (BAST, BAP, BAPP) */}
                       <td className="px-5 py-4 whitespace-nowrap">
                         <div className="flex items-center gap-1.5">
                           <span
@@ -614,20 +577,6 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
                           >
                             BAPP {doc.bapp_generated ? "✓" : "-"}
                           </span>
-                          {(doc.kategori_pengadaan === "Pengadaan Barang / Jasa" ||
-                            (doc.kategori || "").toLowerCase().includes("pengadaan") ||
-                            (doc.jenis_dokumen || "").toLowerCase().includes("pengadaan") ||
-                            doc.ppd_generated) && (
-                            <span
-                              className={`px-2.5 py-1 rounded-lg font-bold text-[10px] tracking-wide transition shadow-2xs border ${
-                                doc.ppd_generated
-                                  ? "bg-purple-50 text-purple-700 border-purple-300 ring-1 ring-purple-400/20"
-                                  : "bg-slate-100 text-slate-400 border-slate-200"
-                              }`}
-                            >
-                              PPD {doc.ppd_generated ? "✓" : "-"}
-                            </span>
-                          )}
                         </div>
                       </td>
 
@@ -680,111 +629,99 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
                                   Generate Berkas Resmi
                                 </div>
 
-                                {/* Generate / Cetak BAST */}
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    if (doc.bast_generated) {
-                                      handlePrintDoc(doc, "BAST");
-                                    } else {
-                                      handleOpenGenerator(doc, "BAST");
-                                    }
-                                  }}
-                                  className="w-full flex items-center justify-between px-3.5 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50 hover:text-blue-600 transition cursor-pointer"
-                                >
-                                  <div className="flex items-center gap-2">
-                                    <Printer className="h-3.5 w-3.5 text-blue-600" />
-                                    <span>{doc.bast_generated ? "Cetak BAST" : "Generate BAST"}</span>
-                                  </div>
-                                </button>
-
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    if (doc.bap_generated) {
-                                      handlePrintDoc(doc, "BAP");
-                                    } else {
-                                      handleOpenGenerator(doc, "BAP");
-                                    }
-                                  }}
-                                  className="w-full flex items-center justify-between px-3.5 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50 hover:text-blue-600 transition cursor-pointer"
-                                >
-                                  <div className="flex items-center gap-2">
-                                    <Printer className="h-3.5 w-3.5 text-indigo-600" />
-                                    <span>{doc.bap_generated ? "Cetak BAP" : "Generate BAP"}</span>
-                                  </div>
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    if (doc.bapp_generated) {
-                                      handlePrintDoc(doc, "BAPP");
-                                    } else {
-                                      handleOpenGenerator(doc, "BAPP");
-                                    }
-                                  }}
-                                  className="w-full flex items-center justify-between px-3.5 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50 hover:text-blue-600 transition cursor-pointer"
-                                >
-                                  <div className="flex items-center gap-2">
-                                    <Printer className="h-3.5 w-3.5 text-blue-600" />
-                                    <span>{doc.bapp_generated ? "Cetak BAPP" : "Generate BAPP"}</span>
-                                  </div>
-                                </button>
-
-                                {/* Generate PPD: Tambahan untuk kategori pengadaan jika sudah disetujui (lengkap_valid / disetujui).
-                                    Jika belum di-generate maka form muncul. Jika sudah di-generate form tidak muncul lagi dan opsi jadi Cetak PPD */}
-                                {(doc.kategori_pengadaan === "Pengadaan Barang / Jasa" ||
-                                  (doc.kategori || "").toLowerCase().includes("pengadaan") ||
-                                  (doc.jenis_dokumen || "").toLowerCase().includes("pengadaan") ||
-                                  doc.ppd_generated) &&
-                                  (doc.status === "lengkap_valid" || doc.status === "disetujui" || doc.status === "selesai") && (
+                                {/* Opsi BAST: Jika belum generate, buka Form Generator untuk diisi dulu; jika sudah generate, bisa Cetak atau Edit Form */}
+                                <div className="flex items-center justify-between hover:bg-slate-50 transition px-1">
                                   <button
                                     type="button"
                                     onClick={() => {
-                                      if (doc.ppd_generated) {
-                                        // Jika sudah di-generate, form tidak muncul lagi, langsung cetak PPD
-                                        handlePrintDoc(doc, "PPD");
+                                      if (doc.bast_generated) {
+                                        handlePrintDoc(doc, "BAST");
                                       } else {
-                                        // Jika belum di-generate, buka formulir PPD kosong
-                                        handleOpenGenerator(doc, "PPD");
+                                        handleOpenGenerator(doc, "BAST");
                                       }
                                     }}
-                                    className="w-full flex items-center justify-between px-3.5 py-2 text-xs font-bold text-purple-700 bg-purple-50/60 hover:bg-purple-100 transition cursor-pointer"
+                                    className="flex-1 flex items-center gap-2 px-2.5 py-2 text-xs font-bold text-slate-800 hover:text-blue-600 transition cursor-pointer text-left"
                                   >
-                                    <div className="flex items-center gap-2">
-                                      <Printer className="h-3.5 w-3.5 text-purple-600" />
-                                      <span>{doc.ppd_generated ? "Cetak PPD" : "Generate PPD"}</span>
-                                    </div>
+                                    <Printer className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+                                    <span>{doc.bast_generated ? "Cetak BAST" : "Generate BAST"}</span>
                                   </button>
-                                )}
+                                  {doc.bast_generated && canEditOfficialDocs && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleOpenGenerator(doc, "BAST")}
+                                      className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg text-xs font-semibold transition cursor-pointer flex items-center gap-1"
+                                      title="Edit Parameter BAST"
+                                    >
+                                      <Edit className="h-3 w-3" />
+                                      <span className="text-[11px]">Edit</span>
+                                    </button>
+                                  )}
+                                </div>
+
+                                <div className="flex items-center justify-between hover:bg-slate-50 transition px-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      if (doc.bap_generated) {
+                                        handlePrintDoc(doc, "BAP");
+                                      } else {
+                                        handleOpenGenerator(doc, "BAP");
+                                      }
+                                    }}
+                                    className="flex-1 flex items-center gap-2 px-2.5 py-2 text-xs font-bold text-slate-800 hover:text-indigo-600 transition cursor-pointer text-left"
+                                  >
+                                    <Printer className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
+                                    <span>{doc.bap_generated ? "Cetak BAP" : "Generate BAP"}</span>
+                                  </button>
+                                  {doc.bap_generated && canEditOfficialDocs && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleOpenGenerator(doc, "BAP")}
+                                      className="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg text-xs font-semibold transition cursor-pointer flex items-center gap-1"
+                                      title="Edit Parameter BAP"
+                                    >
+                                      <Edit className="h-3 w-3" />
+                                      <span className="text-[11px]">Edit</span>
+                                    </button>
+                                  )}
+                                </div>
+                                <div className="flex items-center justify-between hover:bg-slate-50 transition px-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      if (doc.bapp_generated) {
+                                        handlePrintDoc(doc, "BAPP");
+                                      } else {
+                                        handleOpenGenerator(doc, "BAPP");
+                                      }
+                                    }}
+                                    className="flex-1 flex items-center gap-2 px-2.5 py-2 text-xs font-bold text-slate-800 hover:text-blue-600 transition cursor-pointer text-left"
+                                  >
+                                    <Printer className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+                                    <span>{doc.bapp_generated ? "Cetak BAPP" : "Generate BAPP"}</span>
+                                  </button>
+                                  {doc.bapp_generated && canEditOfficialDocs && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleOpenGenerator(doc, "BAPP")}
+                                      className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg text-xs font-semibold transition cursor-pointer flex items-center gap-1"
+                                      title="Edit Parameter BAPP"
+                                    >
+                                      <Edit className="h-3 w-3" />
+                                      <span className="text-[11px]">Edit</span>
+                                    </button>
+                                  )}
+                                </div>
 
                                 <div className="my-1 border-t border-slate-100" />
 
-                                {/* Tombol Reset Berkas: Muncul jika dokumen berstatus draft atau ditolak dan ada berkas resmi yang sudah di-generate */}
-                                {(doc.status === "draft" || doc.status === "dikembalikan" || doc.status === "ditolak") &&
-                                  (doc.bast_generated || doc.bap_generated || doc.bapp_generated) &&
-                                  currentUser?.role === "ppk" && (
-                                  <button
-                                    type="button"
-                                    onClick={() => handleOpenResetDialog(doc)}
-                                    className="w-full flex items-center gap-2 px-3.5 py-2 text-xs font-bold text-rose-600 hover:bg-rose-50 transition cursor-pointer"
-                                  >
-                                    <RefreshCw className="h-3.5 w-3.5 text-rose-500" />
-                                    <span>Reset Berkas</span>
-                                  </button>
-                                )}
-
-                                {/* Tombol Kirim ke Biro 01:
-                                    1. Alur Awal: Muncul jika BAST, BAP, BAPP sudah di-generate dan status dokumen draft atau ditolak.
-                                    2. Alur PPD: Muncul jika PPD sudah di-generate pada dokumen pengadaan yang sudah disetujui (lengkap_valid / disetujui), untuk dikirim ke Biro 01 dengan status menjadi Selesai */}
-                                {((allThreeGenerated &&
+                                {/* Tombol Kirim ke Biro 01: Muncul jika BAST, BAP, BAPP sudah di-generate dan status dokumen draft atau ditolak */}
+                                {allThreeGenerated &&
                                   (doc.status === "draft" ||
                                     doc.status === "dikembalikan" ||
                                     doc.status === "ditolak" ||
                                     doc.status === "menunggu_verifikasi" ||
-                                    !isSubmitted)) ||
-                                  (doc.ppd_generated &&
-                                    (doc.status === "lengkap_valid" || doc.status === "disetujui"))) &&
+                                    !isSubmitted) &&
                                   currentUser?.role === "ppk" && (
                                     <button
                                       type="button"
@@ -796,8 +733,6 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
                                       <span>
                                         {submittingDocId === doc.id
                                           ? "Mengirim..."
-                                          : doc.ppd_generated && (doc.status === "lengkap_valid" || doc.status === "disetujui")
-                                          ? "Kirim ke Biro 01 (Selesai)"
                                           : doc.status === "dikembalikan" || doc.status === "ditolak"
                                           ? "Kirim Ulang ke Biro 01"
                                           : "Kirim ke Biro 01"}
@@ -880,20 +815,6 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
           fetchDocumentsFromApi();
           if (onRefresh) onRefresh();
         }}
-      />
-
-      {/* AlertDialog Konfirmasi Reset Berkas Resmi (BAST, BAP, BAPP) */}
-      <AlertDialog
-        isOpen={Boolean(docToReset)}
-        title="Reset Berkas Resmi"
-        description={`Apakah Anda yakin ingin mereset seluruh berkas resmi (BAST, BAP, BAPP) untuk dokumen "${docToReset?.nomor_surat}"? Form isian parameter akan dikosongkan dan dapat di-generate ulang.`}
-        confirmText="Ya, Reset Berkas"
-        cancelText="Batal"
-        variant="danger"
-        showCancel={true}
-        loading={isResetting}
-        onConfirm={handleConfirmResetDocs}
-        onCancel={() => setDocToReset(null)}
       />
     </div>
   );

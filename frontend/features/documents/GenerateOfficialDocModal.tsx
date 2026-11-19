@@ -5,7 +5,14 @@ import { createPortal } from "react-dom";
 import { X, Printer, Download, Sparkles, Building2, User, FileText, Calendar, Lock, Plus, Trash2 } from "lucide-react";
 import { PaymentDocument } from "@/types/sipandu.types";
 import { sipanduApi } from "@/services/api.service";
-import { GeneratorType, getDefaultTitle, printOfficialDoc } from "@/lib/officialDocPdf";
+import { DatePicker } from "@/components/ui/DatePicker";
+import {
+  GeneratorType,
+  getDefaultTitle,
+  printOfficialDoc,
+  convertIndonesianDateDetails,
+  formatRupiahTerbilang,
+} from "@/lib/officialDocPdf";
 
 interface GenerateOfficialDocModalProps {
   isOpen: boolean;
@@ -33,7 +40,8 @@ export const GenerateOfficialDocModal: React.FC<GenerateOfficialDocModalProps> =
   const [namaPekerjaan, setNamaPekerjaan] = useState("");
   const [bebanDipa, setBebanDipa] = useState("");
 
-  // Paragraf Pembuka
+  // Paragraf Pembuka (Hari & Tanggal Pelaksanaan)
+  const [tanggalPelaksanaan, setTanggalPelaksanaan] = useState("");
   const [hari, setHari] = useState("");
   const [tanggalTerbilang, setTanggalTerbilang] = useState("");
   const [bulanTerbilang, setBulanTerbilang] = useState("");
@@ -126,6 +134,13 @@ export const GenerateOfficialDocModal: React.FC<GenerateOfficialDocModalProps> =
 
   const [includeMaterai, setIncludeMaterai] = useState(true);
   const [mounted, setMounted] = useState(false);
+
+  const formatRupiahInput = (value: string | number) => {
+    if (value === undefined || value === null) return "";
+    const rawDigits = String(value).replace(/[^0-9]/g, "");
+    if (!rawDigits) return "";
+    return new Intl.NumberFormat("id-ID").format(Number(rawDigits));
+  };
 
   useEffect(() => {
     setMounted(true);
@@ -257,10 +272,29 @@ export const GenerateOfficialDocModal: React.FC<GenerateOfficialDocModalProps> =
       setNomorDokumen(savedData.nomorDokumen || "");
       setNamaPekerjaan(savedData.namaPekerjaan || "");
       setBebanDipa(savedData.bebanDipa || "");
-      setHari(savedData.hari || "");
-      setTanggalTerbilang(savedData.tanggalTerbilang || "");
-      setBulanTerbilang(savedData.bulanTerbilang || "");
-      setTahunTerbilang(savedData.tahunTerbilang || "");
+
+      // Handle tanggal pelaksanaan & konversi terbilang
+      setTanggalPelaksanaan(savedData.tanggalPelaksanaan || "");
+      if (savedData.tanggalPelaksanaan) {
+        const conv = convertIndonesianDateDetails(savedData.tanggalPelaksanaan);
+        if (conv) {
+          setHari(savedData.hari || conv.hari);
+          setTanggalTerbilang(savedData.tanggalTerbilang || conv.tanggalTerbilang);
+          setBulanTerbilang(savedData.bulanTerbilang || conv.bulanTerbilang);
+          setTahunTerbilang(savedData.tahunTerbilang || conv.tahunTerbilang);
+        } else {
+          setHari(savedData.hari || "");
+          setTanggalTerbilang(savedData.tanggalTerbilang || "");
+          setBulanTerbilang(savedData.bulanTerbilang || "");
+          setTahunTerbilang(savedData.tahunTerbilang || "");
+        }
+      } else {
+        setHari(savedData.hari || "");
+        setTanggalTerbilang(savedData.tanggalTerbilang || "");
+        setBulanTerbilang(savedData.bulanTerbilang || "");
+        setTahunTerbilang(savedData.tahunTerbilang || "");
+      }
+
       setPihak1Nama(savedData.pihak1Nama || "");
       setPihak1Jabatan(savedData.pihak1Jabatan || "");
       setPihak1Alamat(savedData.pihak1Alamat || "");
@@ -284,7 +318,7 @@ export const GenerateOfficialDocModal: React.FC<GenerateOfficialDocModalProps> =
       setInstansiPenerima(savedData.instansiPenerima || "Badan Intelijen Negara");
       setTtdKiriJabatan1(savedData.ttdKiriJabatan1 || "Kepala Badan Intelijen Negara");
       setTtdKiriJabatan2(savedData.ttdKiriJabatan2 || "Pejabat Pembuat Komitmen");
-      setPihak1Nama(savedData.ttdKiriNama || savedData.pihak1Nama || "");
+      setPihak1Nama(savedData.pihak1Nama || savedData.ttdKiriNama || "");
       setTtdKiriNama(savedData.ttdKiriNama || savedData.pihak1Nama || "");
 
       const ttdKananInst = savedData.ttdKananInstansi || (type === "BAP" ? (kwitansiTtdKananInstansi || invoiceTtdKananInstansi) : invoiceTtdKananInstansi) || "";
@@ -307,16 +341,16 @@ export const GenerateOfficialDocModal: React.FC<GenerateOfficialDocModalProps> =
         "Berita Acara Serah Terima Pekerjaan Nomor : BAST-1969/XI/2024 tanggal 29 November 2024.",
       ]);
       setBapPeriodePembayaran(savedData.bapPeriodePembayaran || "");
-      setBapNilaiPembayaranAngka(savedData.bapNilaiPembayaranAngka || "");
+      setBapNilaiPembayaranAngka(formatRupiahInput(savedData.bapNilaiPembayaranAngka || ""));
       setBapNilaiPembayaranTerbilang(savedData.bapNilaiPembayaranTerbilang || "");
       setBapKppn(savedData.bapKppn || "Kantor Pelayanan Perbendaharaan Negara (KPPN) Jakarta V");
-      setBapNilaiKontrak(savedData.bapNilaiKontrak || "");
-      setBapNilaiBapLalu(savedData.bapNilaiBapLalu || "");
-      setBapNilaiPekerjaanSaatIni(savedData.bapNilaiPekerjaanSaatIni || "");
-      setBapDikurangiLalu(savedData.bapDikurangiLalu || "");
-      setBapSisaPembayaran(savedData.bapSisaPembayaran || "");
-      setBapNilaiDibayarkan(savedData.bapNilaiDibayarkan || "");
-      setBapTotalBapIni(savedData.bapTotalBapIni || "");
+      setBapNilaiKontrak(formatRupiahInput(savedData.bapNilaiKontrak || ""));
+      setBapNilaiBapLalu(formatRupiahInput(savedData.bapNilaiBapLalu || ""));
+      setBapNilaiPekerjaanSaatIni(formatRupiahInput(savedData.bapNilaiPekerjaanSaatIni || ""));
+      setBapDikurangiLalu(formatRupiahInput(savedData.bapDikurangiLalu || ""));
+      setBapSisaPembayaran(formatRupiahInput(savedData.bapSisaPembayaran || ""));
+      setBapNilaiDibayarkan(formatRupiahInput(savedData.bapNilaiDibayarkan || ""));
+      setBapTotalBapIni(formatRupiahInput(savedData.bapTotalBapIni || ""));
 
       // Data PPD
       setPpdKopInstansi(savedData.ppdKopInstansi || "");
@@ -377,6 +411,7 @@ export const GenerateOfficialDocModal: React.FC<GenerateOfficialDocModalProps> =
         setNomorDokumen("");
         setNamaPekerjaan("");
         setBebanDipa("");
+        setTanggalPelaksanaan("");
         setHari("");
         setTanggalTerbilang("");
         setBulanTerbilang("");
@@ -405,6 +440,7 @@ export const GenerateOfficialDocModal: React.FC<GenerateOfficialDocModalProps> =
         setNomorDokumen("");
         setNamaPekerjaan("");
         setBebanDipa("");
+        setTanggalPelaksanaan("");
         setHari("");
         setTanggalTerbilang("");
         setBulanTerbilang("");
@@ -443,6 +479,7 @@ export const GenerateOfficialDocModal: React.FC<GenerateOfficialDocModalProps> =
         setNomorDokumen("");
         setNamaPekerjaan("");
         setBebanDipa("");
+        setTanggalPelaksanaan("");
         setHari("");
         setTanggalTerbilang("");
         setBulanTerbilang("");
@@ -481,10 +518,7 @@ export const GenerateOfficialDocModal: React.FC<GenerateOfficialDocModalProps> =
       if (!nomorDokumen.trim()) newErrors.nomorDokumen = "Nomor Dokumen wajib diisi";
       if (!namaPekerjaan.trim()) newErrors.namaPekerjaan = "Nama Pekerjaan (Tentang) wajib diisi";
       if (!bebanDipa.trim()) newErrors.bebanDipa = "Beban DIPA wajib diisi";
-      if (!hari.trim()) newErrors.hari = "Hari wajib diisi";
-      if (!tanggalTerbilang.trim()) newErrors.tanggalTerbilang = "Tanggal (Terbilang) wajib diisi";
-      if (!bulanTerbilang.trim()) newErrors.bulanTerbilang = "Bulan wajib diisi";
-      if (!tahunTerbilang.trim()) newErrors.tahunTerbilang = "Tahun (Terbilang) wajib diisi";
+      if (!tanggalPelaksanaan.trim() && !hari.trim()) newErrors.tanggalPelaksanaan = "Hari & Tanggal Pelaksanaan wajib dipilih";
       if (!pihak1Nama.trim()) newErrors.pihak1Nama = "Nama Lengkap & Gelar PPK wajib diisi";
       if (!pihak1Jabatan.trim()) newErrors.pihak1Jabatan = "Jabatan PPK wajib diisi";
       if (!pihak1Alamat.trim()) newErrors.pihak1Alamat = "Alamat Kantor PPK wajib diisi";
@@ -513,10 +547,7 @@ export const GenerateOfficialDocModal: React.FC<GenerateOfficialDocModalProps> =
       if (!nomorDokumen.trim()) newErrors.nomorDokumen = "Nomor Dokumen wajib diisi";
       if (!bebanDipa.trim()) newErrors.bebanDipa = "Beban DIPA wajib diisi";
       if (!namaPekerjaan.trim()) newErrors.namaPekerjaan = "Nama Pekerjaan (Tentang) wajib diisi";
-      if (!hari.trim()) newErrors.hari = "Hari wajib diisi";
-      if (!tanggalTerbilang.trim()) newErrors.tanggalTerbilang = "Tanggal (Terbilang) wajib diisi";
-      if (!bulanTerbilang.trim()) newErrors.bulanTerbilang = "Bulan wajib diisi";
-      if (!tahunTerbilang.trim()) newErrors.tahunTerbilang = "Tahun (Terbilang) wajib diisi";
+      if (!tanggalPelaksanaan.trim() && !hari.trim()) newErrors.tanggalPelaksanaan = "Hari & Tanggal Pelaksanaan wajib dipilih";
       if (!pihak1Nama.trim()) newErrors.pihak1Nama = "Nama Lengkap & Gelar PPK wajib diisi";
       if (!pihak1Jabatan.trim()) newErrors.pihak1Jabatan = "Jabatan PPK wajib diisi";
       if (!pihak1Alamat.trim()) newErrors.pihak1Alamat = "Alamat Kantor PPK wajib diisi";
@@ -533,7 +564,6 @@ export const GenerateOfficialDocModal: React.FC<GenerateOfficialDocModalProps> =
       }
       if (!bapPeriodePembayaran.trim()) newErrors.bapPeriodePembayaran = "Periode Pembayaran Penyedia wajib diisi";
       if (!bapNilaiPembayaranAngka.trim()) newErrors.bapNilaiPembayaranAngka = "Nilai Pembayaran (Rp) wajib diisi";
-      if (!bapNilaiPembayaranTerbilang.trim()) newErrors.bapNilaiPembayaranTerbilang = "Nilai Terbilang wajib diisi";
       if (!bapKppn.trim()) newErrors.bapKppn = "Tujuan Pembayaran KPPN wajib diisi";
       if (!bapNilaiKontrak.trim()) newErrors.bapNilaiKontrak = "Nilai Kontrak wajib diisi";
       if (!bapNilaiBapLalu.trim()) newErrors.bapNilaiBapLalu = "Nilai Pembayaran s/d BAP Lalu wajib diisi";
@@ -560,10 +590,7 @@ export const GenerateOfficialDocModal: React.FC<GenerateOfficialDocModalProps> =
       if (!nomorDokumen.trim()) newErrors.nomorDokumen = "Nomor Dokumen wajib diisi";
       if (!bebanDipa.trim()) newErrors.bebanDipa = "Beban DIPA wajib diisi";
       if (!namaPekerjaan.trim()) newErrors.namaPekerjaan = "Nama Pekerjaan (Tentang) wajib diisi";
-      if (!hari.trim()) newErrors.hari = "Hari wajib diisi";
-      if (!tanggalTerbilang.trim()) newErrors.tanggalTerbilang = "Tanggal (Terbilang) wajib diisi";
-      if (!bulanTerbilang.trim()) newErrors.bulanTerbilang = "Bulan wajib diisi";
-      if (!tahunTerbilang.trim()) newErrors.tahunTerbilang = "Tahun (Terbilang) wajib diisi";
+      if (!tanggalPelaksanaan.trim() && !hari.trim()) newErrors.tanggalPelaksanaan = "Hari & Tanggal Pelaksanaan wajib dipilih";
       if (!pihak1Nama.trim()) newErrors.pihak1Nama = "Nama Lengkap & Gelar PPK wajib diisi";
       if (!pihak1Jabatan.trim()) newErrors.pihak1Jabatan = "Jabatan PPK wajib diisi";
       if (!pihak1Alamat.trim()) newErrors.pihak1Alamat = "Alamat Kantor PPK wajib diisi";
@@ -631,6 +658,7 @@ export const GenerateOfficialDocModal: React.FC<GenerateOfficialDocModalProps> =
       nomorDokumen,
       namaPekerjaan,
       bebanDipa,
+      tanggalPelaksanaan,
       hari,
       tanggalTerbilang,
       bulanTerbilang,
@@ -655,7 +683,7 @@ export const GenerateOfficialDocModal: React.FC<GenerateOfficialDocModalProps> =
       bapDasarList,
       bapPeriodePembayaran,
       bapNilaiPembayaranAngka,
-      bapNilaiPembayaranTerbilang,
+      bapNilaiPembayaranTerbilang: formatRupiahTerbilang(bapNilaiPembayaranAngka) || bapNilaiPembayaranTerbilang,
       bapKppn,
       bapNilaiKontrak,
       bapNilaiBapLalu,
@@ -704,13 +732,13 @@ export const GenerateOfficialDocModal: React.FC<GenerateOfficialDocModalProps> =
       });
 
       // Buka print preview PDF
-      printOfficialDoc(doc, docType, currentFormData);
+      await printOfficialDoc(doc, docType, currentFormData);
 
       if (onSuccess) onSuccess();
       onClose();
     } catch (err) {
       console.error("Gagal menyimpan dokumen resmi:", err);
-      printOfficialDoc(doc, docType, currentFormData);
+      await printOfficialDoc(doc, docType, currentFormData);
       onClose();
     } finally {
       setIsSubmitting(false);
@@ -732,7 +760,7 @@ export const GenerateOfficialDocModal: React.FC<GenerateOfficialDocModalProps> =
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-base sm:text-lg font-extrabold tracking-tight">
-                  Formulir Parameter: {judulSurat}
+                  Formulir: {judulSurat}
                 </h2>
               </div>
               <p className="text-xs text-slate-300">
@@ -1297,85 +1325,63 @@ export const GenerateOfficialDocModal: React.FC<GenerateOfficialDocModalProps> =
             </div>
           </div>
 
-          {/* Bagian 2: Hari & Tanggal Pelaksanaan (Format Terbilang) */}
+          {/* Bagian 2: Hari & Tanggal Pelaksanaan (DatePicker dengan Konversi Otomatis Teks Indonesia) */}
           <div className="rounded-xl border border-slate-200 p-4 bg-slate-50/50 space-y-3">
             <h3 className="font-extrabold text-slate-900 text-xs tracking-wide uppercase flex items-center gap-2">
               <span className="h-2 w-2 rounded-full bg-blue-600"></span>
               2. Hari & Tanggal Pelaksanaan
             </h3>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">
-                  Hari <span className="text-red-500">*</span>
+
+            <div className="space-y-2.5">
+              <div className="max-w-md">
+                <label className="block font-bold text-slate-700 mb-1 text-xs">
+                  Pilih Tanggal Pelaksanaan <span className="text-red-500">*</span>
                 </label>
-                <input
-                  type="text"
-                  value={hari}
-                  onChange={(e) => {
-                    setHari(e.target.value);
-                    if (errors.hari) setErrors((prev) => ({ ...prev, hari: "" }));
+                <DatePicker
+                  value={tanggalPelaksanaan}
+                  onChange={(dateStr) => {
+                    setTanggalPelaksanaan(dateStr);
+                    if (errors.tanggalPelaksanaan) {
+                      setErrors((prev) => ({ ...prev, tanggalPelaksanaan: "" }));
+                    }
+
+                    // Konversi otomatis ke Hari & Teks Tanggal Terbilang Indonesia
+                    const conv = convertIndonesianDateDetails(dateStr);
+                    if (conv) {
+                      setHari(conv.hari);
+                      setTanggalTerbilang(conv.tanggalTerbilang);
+                      setBulanTerbilang(conv.bulanTerbilang);
+                      setTahunTerbilang(conv.tahunTerbilang);
+                    } else {
+                      setHari("");
+                      setTanggalTerbilang("");
+                      setBulanTerbilang("");
+                      setTahunTerbilang("");
+                    }
                   }}
-                  placeholder="Contoh: Senin"
-                  className={`w-full px-3 py-2 rounded-xl border bg-white font-medium ${
-                    errors.hari ? "border-red-500 bg-red-50/20" : "border-slate-200"
-                  }`}
+                  placeholder="Pilih hari dan tanggal pelaksanaan..."
+                  hasError={Boolean(errors.tanggalPelaksanaan)}
                 />
-                {errors.hari && <p className="text-[10px] text-red-500 mt-1 font-semibold">{errors.hari}</p>}
+                {errors.tanggalPelaksanaan && (
+                  <p className="text-[10px] text-red-500 mt-1 font-semibold">{errors.tanggalPelaksanaan}</p>
+                )}
               </div>
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">
-                  Tanggal (Terbilang) <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  value={tanggalTerbilang}
-                  onChange={(e) => {
-                    setTanggalTerbilang(e.target.value);
-                    if (errors.tanggalTerbilang) setErrors((prev) => ({ ...prev, tanggalTerbilang: "" }));
-                  }}
-                  placeholder="Contoh: Tiga Puluh"
-                  className={`w-full px-3 py-2 rounded-xl border bg-white font-medium ${
-                    errors.tanggalTerbilang ? "border-red-500 bg-red-50/20" : "border-slate-200"
-                  }`}
-                />
-                {errors.tanggalTerbilang && <p className="text-[10px] text-red-500 mt-1 font-semibold">{errors.tanggalTerbilang}</p>}
-              </div>
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">
-                  Bulan <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  value={bulanTerbilang}
-                  onChange={(e) => {
-                    setBulanTerbilang(e.target.value);
-                    if (errors.bulanTerbilang) setErrors((prev) => ({ ...prev, bulanTerbilang: "" }));
-                  }}
-                  placeholder="Contoh: September"
-                  className={`w-full px-3 py-2 rounded-xl border bg-white font-medium ${
-                    errors.bulanTerbilang ? "border-red-500 bg-red-50/20" : "border-slate-200"
-                  }`}
-                />
-                {errors.bulanTerbilang && <p className="text-[10px] text-red-500 mt-1 font-semibold">{errors.bulanTerbilang}</p>}
-              </div>
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">
-                  Tahun (Terbilang) <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  value={tahunTerbilang}
-                  onChange={(e) => {
-                    setTahunTerbilang(e.target.value);
-                    if (errors.tahunTerbilang) setErrors((prev) => ({ ...prev, tahunTerbilang: "" }));
-                  }}
-                  placeholder="Contoh: Dua Ribu Dua Puluh Empat"
-                  className={`w-full px-3 py-2 rounded-xl border bg-white font-medium ${
-                    errors.tahunTerbilang ? "border-red-500 bg-red-50/20" : "border-slate-200"
-                  }`}
-                />
-                {errors.tahunTerbilang && <p className="text-[10px] text-red-500 mt-1 font-semibold">{errors.tahunTerbilang}</p>}
-              </div>
+
+              {/* Preview Format Teks Tanggal Indonesia yang Diconvert Otomatis */}
+              {tanggalPelaksanaan && hari && (
+                <div className="p-3 bg-blue-50/70 border border-blue-200/80 rounded-xl text-xs space-y-1 text-slate-800 animate-in fade-in duration-150">
+                  <div className="flex items-center gap-1.5 font-bold text-blue-900 text-[11px]">
+                    <span className="h-1.5 w-1.5 rounded-full bg-blue-600"></span>
+                    <span>Format Text PDF Indonesia:</span>
+                  </div>
+                  <p className="text-slate-700 font-medium pl-3 leading-relaxed">
+                    "Pada hari ini <span className="font-bold text-slate-900">{hari}</span> tanggal{" "}
+                    <span className="font-bold text-slate-900">{tanggalTerbilang}</span> bulan{" "}
+                    <span className="font-bold text-slate-900">{bulanTerbilang}</span> tahun{" "}
+                    <span className="font-bold text-slate-900">{tahunTerbilang}</span>"
+                  </p>
+                </div>
+              )}
             </div>
           </div>
 
@@ -1718,37 +1724,37 @@ export const GenerateOfficialDocModal: React.FC<GenerateOfficialDocModalProps> =
                   <label className="block font-bold text-slate-700 mb-1">
                     Nilai Pembayaran (Rp) <span className="text-red-500">*</span>
                   </label>
-                  <input
-                    type="text"
-                    value={bapNilaiPembayaranAngka}
-                    onChange={(e) => {
-                      setBapNilaiPembayaranAngka(e.target.value);
-                      if (errors.bapNilaiPembayaranAngka) setErrors((prev) => ({ ...prev, bapNilaiPembayaranAngka: "" }));
-                    }}
-                    placeholder="Contoh: 134.259.000"
-                    className={`w-full px-3 py-2 rounded-xl border bg-white font-medium ${
-                      errors.bapNilaiPembayaranAngka ? "border-red-500 bg-red-50/20" : "border-slate-200"
-                    }`}
-                  />
+                  <div className="relative">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 select-none">
+                      Rp
+                    </span>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={bapNilaiPembayaranAngka}
+                      onChange={(e) => {
+                        const formatted = formatRupiahInput(e.target.value);
+                        setBapNilaiPembayaranAngka(formatted);
+                        if (errors.bapNilaiPembayaranAngka) setErrors((prev) => ({ ...prev, bapNilaiPembayaranAngka: "" }));
+                        const autoTerbilang = formatRupiahTerbilang(formatted);
+                        if (autoTerbilang) {
+                          setBapNilaiPembayaranTerbilang(autoTerbilang);
+                        }
+                      }}
+                      placeholder="0"
+                      className={`w-full pl-9 pr-3 py-2 rounded-xl border bg-white font-medium ${
+                        errors.bapNilaiPembayaranAngka ? "border-red-500 bg-red-50/20" : "border-slate-200"
+                      }`}
+                    />
+                  </div>
                   {errors.bapNilaiPembayaranAngka && <p className="text-[10px] text-red-500 mt-1 font-semibold">{errors.bapNilaiPembayaranAngka}</p>}
-                </div>
-                <div className="md:col-span-2">
-                  <label className="block font-bold text-slate-700 mb-1">
-                    Nilai Terbilang <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    value={bapNilaiPembayaranTerbilang}
-                    onChange={(e) => {
-                      setBapNilaiPembayaranTerbilang(e.target.value);
-                      if (errors.bapNilaiPembayaranTerbilang) setErrors((prev) => ({ ...prev, bapNilaiPembayaranTerbilang: "" }));
-                    }}
-                    placeholder="Seratus tiga puluh empat juta dua ratus lima puluh sembilan ribu rupiah"
-                    className={`w-full px-3 py-2 rounded-xl border bg-white font-medium ${
-                      errors.bapNilaiPembayaranTerbilang ? "border-red-500 bg-red-50/20" : "border-slate-200"
-                    }`}
-                  />
-                  {errors.bapNilaiPembayaranTerbilang && <p className="text-[10px] text-red-500 mt-1 font-semibold">{errors.bapNilaiPembayaranTerbilang}</p>}
+
+                  {/* Preview Otomatis Terbilang */}
+                  {bapNilaiPembayaranAngka && formatRupiahTerbilang(bapNilaiPembayaranAngka) && (
+                    <p className="text-[11px] text-emerald-700 font-semibold mt-1 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg">
+                      Terbilang: <span className="italic">"{formatRupiahTerbilang(bapNilaiPembayaranAngka)}"</span>
+                    </p>
+                  )}
                 </div>
                 <div className="md:col-span-2">
                   <label className="block font-bold text-slate-700 mb-1">
@@ -1778,119 +1784,175 @@ export const GenerateOfficialDocModal: React.FC<GenerateOfficialDocModalProps> =
                     <label className="text-[11px] font-semibold text-slate-600">
                       1. Nilai Kontrak <span className="text-red-500">*</span>
                     </label>
-                    <input
-                      type="text"
-                      value={bapNilaiKontrak}
-                      onChange={(e) => {
-                        setBapNilaiKontrak(e.target.value);
-                        if (errors.bapNilaiKontrak) setErrors((prev) => ({ ...prev, bapNilaiKontrak: "" }));
-                      }}
-                      className={`w-full px-3 py-1.5 rounded-lg border bg-white font-medium ${
-                        errors.bapNilaiKontrak ? "border-red-500 bg-red-50/20" : "border-slate-200"
-                      }`}
-                    />
+                    <div className="relative">
+                      <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 select-none">
+                        Rp
+                      </span>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={bapNilaiKontrak}
+                        onChange={(e) => {
+                          const formatted = formatRupiahInput(e.target.value);
+                          setBapNilaiKontrak(formatted);
+                          if (errors.bapNilaiKontrak) setErrors((prev) => ({ ...prev, bapNilaiKontrak: "" }));
+                        }}
+                        placeholder="0"
+                        className={`w-full pl-8 pr-3 py-1.5 rounded-lg border bg-white font-medium ${
+                          errors.bapNilaiKontrak ? "border-red-500 bg-red-50/20" : "border-slate-200"
+                        }`}
+                      />
+                    </div>
                     {errors.bapNilaiKontrak && <p className="text-[10px] text-red-500 mt-0.5 font-semibold">{errors.bapNilaiKontrak}</p>}
                   </div>
                   <div>
                     <label className="text-[11px] font-semibold text-slate-600">
                       2. Nilai Pembayaran s/d BAP Lalu <span className="text-red-500">*</span>
                     </label>
-                    <input
-                      type="text"
-                      value={bapNilaiBapLalu}
-                      onChange={(e) => {
-                        setBapNilaiBapLalu(e.target.value);
-                        if (errors.bapNilaiBapLalu) setErrors((prev) => ({ ...prev, bapNilaiBapLalu: "" }));
-                      }}
-                      className={`w-full px-3 py-1.5 rounded-lg border bg-white font-medium ${
-                        errors.bapNilaiBapLalu ? "border-red-500 bg-red-50/20" : "border-slate-200"
-                      }`}
-                    />
+                    <div className="relative">
+                      <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 select-none">
+                        Rp
+                      </span>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={bapNilaiBapLalu}
+                        onChange={(e) => {
+                          const formatted = formatRupiahInput(e.target.value);
+                          setBapNilaiBapLalu(formatted);
+                          if (errors.bapNilaiBapLalu) setErrors((prev) => ({ ...prev, bapNilaiBapLalu: "" }));
+                        }}
+                        placeholder="0"
+                        className={`w-full pl-8 pr-3 py-1.5 rounded-lg border bg-white font-medium ${
+                          errors.bapNilaiBapLalu ? "border-red-500 bg-red-50/20" : "border-slate-200"
+                        }`}
+                      />
+                    </div>
                     {errors.bapNilaiBapLalu && <p className="text-[10px] text-red-500 mt-0.5 font-semibold">{errors.bapNilaiBapLalu}</p>}
                   </div>
                   <div>
                     <label className="text-[11px] font-semibold text-slate-600">
                       3a. Nilai Pekerjaan pada BAP ini <span className="text-red-500">*</span>
                     </label>
-                    <input
-                      type="text"
-                      value={bapNilaiPekerjaanSaatIni}
-                      onChange={(e) => {
-                        setBapNilaiPekerjaanSaatIni(e.target.value);
-                        if (errors.bapNilaiPekerjaanSaatIni) setErrors((prev) => ({ ...prev, bapNilaiPekerjaanSaatIni: "" }));
-                      }}
-                      className={`w-full px-3 py-1.5 rounded-lg border bg-white font-medium ${
-                        errors.bapNilaiPekerjaanSaatIni ? "border-red-500 bg-red-50/20" : "border-slate-200"
-                      }`}
-                    />
+                    <div className="relative">
+                      <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 select-none">
+                        Rp
+                      </span>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={bapNilaiPekerjaanSaatIni}
+                        onChange={(e) => {
+                          const formatted = formatRupiahInput(e.target.value);
+                          setBapNilaiPekerjaanSaatIni(formatted);
+                          if (errors.bapNilaiPekerjaanSaatIni) setErrors((prev) => ({ ...prev, bapNilaiPekerjaanSaatIni: "" }));
+                        }}
+                        placeholder="0"
+                        className={`w-full pl-8 pr-3 py-1.5 rounded-lg border bg-white font-medium ${
+                          errors.bapNilaiPekerjaanSaatIni ? "border-red-500 bg-red-50/20" : "border-slate-200"
+                        }`}
+                      />
+                    </div>
                     {errors.bapNilaiPekerjaanSaatIni && <p className="text-[10px] text-red-500 mt-0.5 font-semibold">{errors.bapNilaiPekerjaanSaatIni}</p>}
                   </div>
                   <div>
                     <label className="text-[11px] font-semibold text-slate-600">
                       3a. Dikurangi Nilai Pekerjaan Berita Acara Lalu <span className="text-red-500">*</span>
                     </label>
-                    <input
-                      type="text"
-                      value={bapDikurangiLalu}
-                      onChange={(e) => {
-                        setBapDikurangiLalu(e.target.value);
-                        if (errors.bapDikurangiLalu) setErrors((prev) => ({ ...prev, bapDikurangiLalu: "" }));
-                      }}
-                      className={`w-full px-3 py-1.5 rounded-lg border bg-white font-medium ${
-                        errors.bapDikurangiLalu ? "border-red-500 bg-red-50/20" : "border-slate-200"
-                      }`}
-                    />
+                    <div className="relative">
+                      <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 select-none">
+                        Rp
+                      </span>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={bapDikurangiLalu}
+                        onChange={(e) => {
+                          const formatted = formatRupiahInput(e.target.value);
+                          setBapDikurangiLalu(formatted);
+                          if (errors.bapDikurangiLalu) setErrors((prev) => ({ ...prev, bapDikurangiLalu: "" }));
+                        }}
+                        placeholder="0"
+                        className={`w-full pl-8 pr-3 py-1.5 rounded-lg border bg-white font-medium ${
+                          errors.bapDikurangiLalu ? "border-red-500 bg-red-50/20" : "border-slate-200"
+                        }`}
+                      />
+                    </div>
                     {errors.bapDikurangiLalu && <p className="text-[10px] text-red-500 mt-0.5 font-semibold">{errors.bapDikurangiLalu}</p>}
                   </div>
                   <div>
                     <label className="text-[11px] font-semibold text-slate-600">
                       3a. Nilai Sisa Pembayaran s.d Pekerjaan Saat Ini <span className="text-red-500">*</span>
                     </label>
-                    <input
-                      type="text"
-                      value={bapSisaPembayaran}
-                      onChange={(e) => {
-                        setBapSisaPembayaran(e.target.value);
-                        if (errors.bapSisaPembayaran) setErrors((prev) => ({ ...prev, bapSisaPembayaran: "" }));
-                      }}
-                      className={`w-full px-3 py-1.5 rounded-lg border bg-white font-medium ${
-                        errors.bapSisaPembayaran ? "border-red-500 bg-red-50/20" : "border-slate-200"
-                      }`}
-                    />
+                    <div className="relative">
+                      <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 select-none">
+                        Rp
+                      </span>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={bapSisaPembayaran}
+                        onChange={(e) => {
+                          const formatted = formatRupiahInput(e.target.value);
+                          setBapSisaPembayaran(formatted);
+                          if (errors.bapSisaPembayaran) setErrors((prev) => ({ ...prev, bapSisaPembayaran: "" }));
+                        }}
+                        placeholder="0"
+                        className={`w-full pl-8 pr-3 py-1.5 rounded-lg border bg-white font-medium ${
+                          errors.bapSisaPembayaran ? "border-red-500 bg-red-50/20" : "border-slate-200"
+                        }`}
+                      />
+                    </div>
                     {errors.bapSisaPembayaran && <p className="text-[10px] text-red-500 mt-0.5 font-semibold">{errors.bapSisaPembayaran}</p>}
                   </div>
                   <div>
                     <label className="text-[11px] font-semibold text-slate-600">
                       3b. Nilai Dibayarkan (Termasuk Pajak) <span className="text-red-500">*</span>
                     </label>
-                    <input
-                      type="text"
-                      value={bapNilaiDibayarkan}
-                      onChange={(e) => {
-                        setBapNilaiDibayarkan(e.target.value);
-                        if (errors.bapNilaiDibayarkan) setErrors((prev) => ({ ...prev, bapNilaiDibayarkan: "" }));
-                      }}
-                      className={`w-full px-3 py-1.5 rounded-lg border bg-white font-medium ${
-                        errors.bapNilaiDibayarkan ? "border-red-500 bg-red-50/20" : "border-slate-200"
-                      }`}
-                    />
+                    <div className="relative">
+                      <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 select-none">
+                        Rp
+                      </span>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={bapNilaiDibayarkan}
+                        onChange={(e) => {
+                          const formatted = formatRupiahInput(e.target.value);
+                          setBapNilaiDibayarkan(formatted);
+                          if (errors.bapNilaiDibayarkan) setErrors((prev) => ({ ...prev, bapNilaiDibayarkan: "" }));
+                        }}
+                        placeholder="0"
+                        className={`w-full pl-8 pr-3 py-1.5 rounded-lg border bg-white font-medium ${
+                          errors.bapNilaiDibayarkan ? "border-red-500 bg-red-50/20" : "border-slate-200"
+                        }`}
+                      />
+                    </div>
                     {errors.bapNilaiDibayarkan && <p className="text-[10px] text-red-500 mt-0.5 font-semibold">{errors.bapNilaiDibayarkan}</p>}
                   </div>
                   <div className="md:col-span-2">
                     <label className="text-[11px] font-semibold text-slate-600">
                       4. Nilai Pembayaran s/d BAP Ini (Termasuk Pajak) <span className="text-red-500">*</span>
                     </label>
-                    <input
-                      type="text"
-                      value={bapTotalBapIni}
-                      onChange={(e) => {
-                        setBapTotalBapIni(e.target.value);
-                        if (errors.bapTotalBapIni) setErrors((prev) => ({ ...prev, bapTotalBapIni: "" }));
-                      }}
-                      className={`w-full px-3 py-1.5 rounded-lg border bg-white font-medium ${
-                        errors.bapTotalBapIni ? "border-red-500 bg-red-50/20" : "border-slate-200"
-                      }`}
-                    />
+                    <div className="relative">
+                      <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400 select-none">
+                        Rp
+                      </span>
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        value={bapTotalBapIni}
+                        onChange={(e) => {
+                          const formatted = formatRupiahInput(e.target.value);
+                          setBapTotalBapIni(formatted);
+                          if (errors.bapTotalBapIni) setErrors((prev) => ({ ...prev, bapTotalBapIni: "" }));
+                        }}
+                        placeholder="0"
+                        className={`w-full pl-8 pr-3 py-1.5 rounded-lg border bg-white font-medium ${
+                          errors.bapTotalBapIni ? "border-red-500 bg-red-50/20" : "border-slate-200"
+                        }`}
+                      />
+                    </div>
                     {errors.bapTotalBapIni && <p className="text-[10px] text-red-500 mt-0.5 font-semibold">{errors.bapTotalBapIni}</p>}
                   </div>
                 </div>

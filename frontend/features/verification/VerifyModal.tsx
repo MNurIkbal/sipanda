@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   ShieldCheck,
   XCircle,
@@ -8,15 +8,20 @@ import {
   ArrowRight,
   Check,
   Calendar,
-  FileText
+  FileText,
+  KeyRound,
+  FileCheck2,
+  AlertTriangle,
+  Lock
 } from "lucide-react";
 import { PaymentDocument } from "@/types/sipandu.types";
 import { verifyDocumentSchema } from "@/schemas/document.schema";
+import { sipanduApi } from "@/services/api.service";
 
 interface VerifyModalProps {
   document: PaymentDocument;
   onClose: () => void;
-  onVerify: (action: "approve" | "reject", message: string) => Promise<boolean | void>;
+  onVerify: (action: "approve" | "reject", message: string, passphrase?: string) => Promise<boolean | void>;
   onAdvanceStage: (stage: string, label: string, note?: string) => Promise<boolean | void>;
   loading: boolean;
 }
@@ -32,7 +37,7 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
   const [currentDoc, setCurrentDoc] = useState<PaymentDocument>(initialDoc);
 
   // Sync state lokal jika props berubah
-  React.useEffect(() => {
+  useEffect(() => {
     setCurrentDoc(initialDoc);
   }, [initialDoc]);
 
@@ -49,7 +54,149 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
   // State untuk Verifikasi Awal (Sebelum Disetujui)
   const [verifyAction, setVerifyAction] = useState<"approve" | "reject">("approve");
   const [verifyMessage, setVerifyMessage] = useState("");
+  const [passphrase, setPassphrase] = useState("");
+  const [showPassphraseModal, setShowPassphraseModal] = useState(false);
   const [fieldError, setFieldError] = useState<string | null>(null);
+
+  // Relasi Master Data Jenis Tagihan -> Kategori -> Jenis Dokumen Checklist
+  const [requiredDocs, setRequiredDocs] = useState<string[]>([]);
+  const [checkedDocs, setCheckedDocs] = useState<Record<string, boolean>>({});
+  const [loadingMaster, setLoadingMaster] = useState(false);
+  const [matchedTagihan, setMatchedTagihan] = useState<string>("");
+  const [matchedKategori, setMatchedKategori] = useState<string>("");
+
+  useEffect(() => {
+    let isMounted = true;
+    async function loadRequiredDocs() {
+      if (isAlreadyApproved) return;
+      try {
+        setLoadingMaster(true);
+        const [tagihanRes, kategoriRes] = await Promise.all([
+          sipanduApi.getMasterJenisTagihan(),
+          sipanduApi.getMasterKategori({ limit: 100 }),
+        ]);
+
+        const tagihanList: any[] = tagihanRes?.data || [];
+        const kategoriList: any[] = kategoriRes?.data || [];
+
+        const docJenisTagihan = (currentDoc.jenis_tagihan || "").trim();
+        const docKategori = (currentDoc.kategori || "").trim();
+
+        let targetKategoriNames: string[] = [];
+        let foundTagihanName = docJenisTagihan;
+
+        // 1. Cari berdasarkan jenis_tagihan dokumen jika ada
+        if (docJenisTagihan) {
+          const matchTagihan = tagihanList.find(
+            (t) => t.nama.toLowerCase().trim() === docJenisTagihan.toLowerCase()
+          );
+          if (matchTagihan && matchTagihan.kategori) {
+            foundTagihanName = matchTagihan.nama;
+            targetKategoriNames = matchTagihan.kategori
+              .split(",")
+              .map((k: string) => k.trim())
+              .filter(Boolean);
+          }
+        }
+
+        // 2. Jika kategori belum didapat, fallback gunakan doc.kategori langsung
+        if (targetKategoriNames.length === 0 && docKategori) {
+          targetKategoriNames = [docKategori];
+        }
+
+        // 3. Ambil seluruh jenis_dokumen dari kategori-kategori terkait
+        const docNameSet = new Set<string>();
+        targetKategoriNames.forEach((targetKat) => {
+          const matchKat = kategoriList.find(
+            (k) =>
+              k.nama.toLowerCase().trim() === targetKat.toLowerCase() ||
+              targetKat.toLowerCase().includes(k.nama.toLowerCase().trim())
+          );
+          if (matchKat && matchKat.jenis_dokumen) {
+            matchKat.jenis_dokumen
+              .split(",")
+              .map((d: string) => d.trim())
+              .filter(Boolean)
+              .forEach((d: string) => docNameSet.add(d));
+          }
+        });
+
+        // 4. Fallback default dokumen jika set kosong
+        if (docNameSet.size === 0) {
+          kategoriList.forEach((k) => {
+            if (
+              docKategori &&
+              k.nama.toLowerCase().includes(docKategori.toLowerCase().slice(0, 5))
+            ) {
+              (k.jenis_dokumen || "")
+                .split(",")
+                .map((d: string) => d.trim())
+                .filter(Boolean)
+                .forEach((d: string) => docNameSet.add(d));
+            }
+          });
+        }
+
+        if (docNameSet.size === 0) {
+          ["Kuitansi / Bukti Pembelian", "Berita Acara Pembayaran (BAP)", "Berita Acara Serah Terima (BAST)", "Faktur Pajak & SSP"].forEach(
+            (d) => docNameSet.add(d)
+          );
+        }
+
+        const docList = Array.from(docNameSet);
+        if (isMounted) {
+          setRequiredDocs(docList);
+          setMatchedTagihan(foundTagihanName || docJenisTagihan || "-");
+          setMatchedKategori(targetKategoriNames.join(", ") || docKategori || "-");
+
+          // Inisialisasi checklist: semua tercentang secara default (Disetujui)
+          const initialChecks: Record<string, boolean> = {};
+          docList.forEach((d) => {
+            initialChecks[d] = true;
+          });
+          setCheckedDocs(initialChecks);
+          setVerifyAction("approve");
+        }
+      } catch (err) {
+        console.error("Gagal memuat master kelengkapan dokumen:", err);
+      } finally {
+        if (isMounted) setLoadingMaster(false);
+      }
+    }
+
+    loadRequiredDocs();
+    return () => {
+      isMounted = false;
+    };
+  }, [currentDoc.id, currentDoc.jenis_tagihan, currentDoc.kategori, isAlreadyApproved]);
+
+  // Handle perubahan checkbox item jenis dokumen
+  const handleToggleDocCheck = (docName: string) => {
+    setCheckedDocs((prev) => {
+      const updated = { ...prev, [docName]: !prev[docName] };
+      // Cek apakah semua checklist bernilai true
+      const allChecked = requiredDocs.every((d) => updated[d] === true);
+      if (allChecked) {
+        setVerifyAction("approve");
+      } else {
+        setVerifyAction("reject");
+      }
+      return updated;
+    });
+  };
+
+  // Handle Check All / Uncheck All seluruh dokumen
+  const isAllChecked = requiredDocs.length > 0 && requiredDocs.every((d) => checkedDocs[d] === true);
+
+  const handleToggleAllDocs = () => {
+    const nextState = !isAllChecked;
+    const newChecked: Record<string, boolean> = {};
+    requiredDocs.forEach((d) => {
+      newChecked[d] = nextState;
+    });
+    setCheckedDocs(newChecked);
+    setVerifyAction(nextState ? "approve" : "reject");
+  };
 
   // State form untuk tahapan alur pembayaran (Tanggal & Catatan dapat diinput/diedit oleh user)
   const todayStr = new Date().toISOString().split("T")[0];
@@ -57,26 +204,65 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
   const [stageNote, setStageNote] = useState<string>("");
 
   // Submit Verifikasi Awal (Setujui / Kembalikan)
-  const handleInitialSubmit = async () => {
+  const handleInitialClick = () => {
+    setFieldError(null);
+    setPassphrase(""); // Kosongkan passphrase agar verifikator memasukkan secara manual
+    setShowPassphraseModal(true);
+  };
+
+  const executeVerification = async (passphraseToUse: string) => {
+    const enteredPassphrase = (passphraseToUse || passphrase || "").trim();
+    if (!enteredPassphrase) {
+      setFieldError("Passphrase Biro 01 wajib diisi!");
+      return;
+    }
+
+    const uncheckeds = requiredDocs.filter((d) => !checkedDocs[d]);
+    let autoRejectMsg = "";
+    if (verifyAction === "reject") {
+      let uncompletedPart = "";
+      if (uncheckeds.length > 0) {
+        const numberedList = uncheckeds.map((doc, i) => `${i + 1}. ${doc}`).join("\n");
+        uncompletedPart = `Dokumen ditolak karena kelengkapan berkas belum terpenuhi:\n${numberedList}`;
+      }
+
+      const userCustomNote = verifyMessage.trim();
+      if (uncompletedPart && userCustomNote) {
+        autoRejectMsg = `${uncompletedPart}\n\nCatatan Tambahan Verifikator:\n${userCustomNote}`;
+      } else if (uncompletedPart) {
+        autoRejectMsg = uncompletedPart;
+      } else {
+        autoRejectMsg = userCustomNote ? `Catatan Tambahan Verifikator:\n${userCustomNote}` : "";
+      }
+    } else {
+      autoRejectMsg = verifyMessage.trim();
+    }
+
     const validation = verifyDocumentSchema.validate({
       action: verifyAction,
-      pesan: verifyMessage,
+      pesan: autoRejectMsg,
     });
 
     if (!validation.isValid) {
-      setFieldError(validation.error || "Catatan atau alasan penolakan wajib diisi!");
+      setFieldError(validation.error || "Terjadi kesalahan validasi!");
       return;
     }
 
     setFieldError(null);
-    const result = await onVerify(verifyAction, verifyMessage);
-    if (result !== false && verifyAction === "approve") {
-      setCurrentDoc((prev) => ({
-        ...prev,
-        status: "lengkap_valid",
-        legend_status: "Lengkap / Valid (Disetujui)",
-        legend_color: "emerald",
-      }));
+    const result = await onVerify(verifyAction, autoRejectMsg, enteredPassphrase);
+    if (result !== false) {
+      setShowPassphraseModal(false);
+      if (verifyAction === "approve") {
+        setCurrentDoc((prev) => ({
+          ...prev,
+          status: "lengkap_valid",
+          legend_status: "Lengkap / Valid (Disetujui)",
+          legend_color: "emerald",
+        }));
+      }
+    } else {
+      // Jika onVerify mengembalikan false (misal passphrase salah), tampilkan error di modal
+      setFieldError("Passphrase tidak valid atau verifikasi ditolak!");
     }
   };
 
@@ -169,7 +355,7 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 md:p-6 animate-fade-in overflow-hidden">
-      <div className="bg-white w-full max-w-2xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
+      <div className="bg-white w-full max-w-4xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
         {/* Header Modal */}
         <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between shrink-0 bg-slate-50/70">
           <div className="flex items-center gap-2.5">
@@ -254,43 +440,148 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
           {/* ======================================================== */}
           {!isAlreadyApproved ? (
             <div className="space-y-4 pt-1">
-              <div>
-                <label className="block font-bold text-slate-700 mb-2">
-                  Keputusan Hasil Verifikasi Biro 01 Keuangan:
-                </label>
-                <div className="grid grid-cols-2 gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setVerifyAction("approve")}
-                    className={`p-3 rounded-xl border font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer ${
-                      verifyAction === "approve"
-                        ? "bg-emerald-50 border-emerald-500 text-emerald-700 shadow-xs"
-                        : "border-slate-200 text-slate-600 hover:bg-slate-50"
-                    }`}
-                  >
-                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                    Setujui Dokumen
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setVerifyAction("reject")}
-                    className={`p-3 rounded-xl border font-bold text-xs flex items-center justify-center gap-2 transition cursor-pointer ${
-                      verifyAction === "reject"
-                        ? "bg-rose-50 border-rose-500 text-rose-700 shadow-xs"
-                        : "border-slate-200 text-slate-600 hover:bg-slate-50"
-                    }`}
-                  >
-                    <XCircle className="h-4 w-4 text-rose-600" />
-                    Tolak Dokumen
-                  </button>
+              {/* Checklist Kelengkapan Dokumen Berdasarkan Relasi Master Data */}
+              <div className="border border-slate-200 rounded-xl p-4 bg-slate-50/50 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200/80 pb-2.5">
+                  <div className="flex items-center gap-2 text-slate-800 font-bold text-xs md:text-sm">
+                    <FileCheck2 className="h-4 w-4 text-blue-600" />
+                    <span>Checklist Kelengkapan Dokumen Pembayaran</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {loadingMaster ? (
+                      <span className="text-slate-400 text-[11px] animate-pulse">Memuat master dokumen...</span>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={handleToggleAllDocs}
+                          className="px-2.5 py-1 rounded-lg text-xs font-bold border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 transition cursor-pointer flex items-center gap-1.5"
+                          title="Pilih / Batalkan semua pilihan dokumen"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isAllChecked}
+                            onChange={() => {}} // dikendalikan oleh button onClick
+                            className="h-3.5 w-3.5 rounded border-blue-400 text-blue-600 focus:ring-blue-500 pointer-events-none"
+                          />
+                          <span>Check All</span>
+                        </button>
+                        <span
+                          className={`text-[11px] px-2.5 py-0.5 rounded-full font-bold flex items-center gap-1 ${
+                            verifyAction === "approve"
+                              ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
+                              : "bg-rose-100 text-rose-800 border border-rose-300"
+                          }`}
+                        >
+                          {verifyAction === "approve" ? (
+                            <>
+                              <Check className="h-3 w-3" /> Berkas Lengkap (Disetujui)
+                            </>
+                          ) : (
+                            <>
+                              <AlertTriangle className="h-3 w-3" /> Berkas Kurang (Otomatis Ditolak)
+                            </>
+                          )}
+                        </span>
+                      </>
+                    )}
+                  </div>
                 </div>
+
+                {/* Badge Relasi */}
+                <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-600 bg-white p-2.5 rounded-lg border border-slate-200">
+                  <div className="flex items-center gap-1">
+                    <span className="font-semibold text-slate-400">Jenis Tagihan:</span>
+                    <span className="font-bold text-slate-800 bg-slate-100 px-2 py-0.5 rounded">
+                      {matchedTagihan || currentDoc.jenis_tagihan || "-"}
+                    </span>
+                  </div>
+                  <ArrowRight className="h-3 w-3 text-slate-400" />
+                  <div className="flex items-center gap-1">
+                    <span className="font-semibold text-slate-400">Kategori:</span>
+                    <span className="font-bold text-slate-800 bg-slate-100 px-2 py-0.5 rounded">
+                      {matchedKategori || currentDoc.kategori || "-"}
+                    </span>
+                  </div>
+                  <ArrowRight className="h-3 w-3 text-slate-400" />
+                  <div className="flex items-center gap-1">
+                    <span className="font-semibold text-slate-400">Total Wajib:</span>
+                    <span className="font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
+                      {requiredDocs.length} Jenis Dokumen
+                    </span>
+                  </div>
+                </div>
+
+                {/* Daftar Checkbox Jenis Dokumen */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-1">
+                  {requiredDocs.map((docName, idx) => {
+                    const isChecked = checkedDocs[docName] === true;
+                    return (
+                      <label
+                        key={idx}
+                        className={`flex items-start gap-2.5 p-2.5 rounded-xl border text-xs cursor-pointer transition select-none ${
+                          isChecked
+                            ? "bg-white border-blue-300 text-slate-800 shadow-2xs hover:border-blue-400"
+                            : "bg-rose-50/40 border-rose-200 text-rose-900 hover:bg-rose-50/70"
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={() => handleToggleDocCheck(docName)}
+                          className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                        />
+                        <div className="flex-1 leading-tight">
+                          <span className={`font-semibold ${isChecked ? "text-slate-800" : "text-rose-700 line-through"}`}>
+                            {docName}
+                          </span>
+                          {!isChecked && (
+                            <p className="text-[10px] text-rose-600 font-medium mt-0.5">
+                              * Belum terpenuhi / tidak valid
+                            </p>
+                          )}
+                        </div>
+                      </label>
+                    );
+                  })}
+                </div>
+                <p className="text-[11px] text-slate-500 italic">
+                  * Catatan: Jika ada salah satu dokumen yang tidak dicentang, status otomatis menjadi <strong>Ditolak</strong>. Jika semua dicentang, status otomatis menjadi <strong>Disetujui</strong>.
+                </p>
+              </div>
+
+              {/* Status Keputusan Otomatis dari Hasil Checklist */}
+              <div className="flex items-center justify-between p-3.5 rounded-xl border bg-slate-50 border-slate-200">
+                <div className="flex items-center gap-2">
+                  <span className="font-bold text-slate-700">Keputusan Hasil Checklist:</span>
+                  <span
+                    className={`inline-flex items-center gap-1 px-3 py-1 rounded-full font-extrabold text-xs border ${
+                      verifyAction === "approve"
+                        ? "bg-emerald-100 text-emerald-800 border-emerald-300"
+                        : "bg-rose-100 text-rose-800 border-rose-300"
+                    }`}
+                  >
+                    {verifyAction === "approve" ? (
+                      <>
+                        <Check className="h-3.5 w-3.5" /> Disetujui (Lengkap)
+                      </>
+                    ) : (
+                      <>
+                        <AlertTriangle className="h-3.5 w-3.5" /> Ditolak (Belum Lengkap)
+                      </>
+                    )}
+                  </span>
+                </div>
+                <span className="text-[11px] text-slate-500 italic">
+                  {verifyAction === "approve"
+                    ? "Passphrase verifikasi akan diminta saat klik tombol Simpan."
+                    : "Lengkapi alasan penolakan di bawah ini."}
+                </span>
               </div>
 
               <div>
                 <label className="block font-bold text-slate-700 mb-1.5">
-                  {verifyAction === "approve"
-                    ? "Catatan Verifikasi (Opsional):"
-                    : "Catatan / Alasan Penolakan Dokumen (Wajib):"}
+                  Catatan Verifikasi (Opsional):
                 </label>
                 <textarea
                   rows={3}
@@ -302,7 +593,7 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
                   placeholder={
                     verifyAction === "approve"
                       ? "Contoh: Seluruh dokumen pendukung telah lengkap dan sesuai aturan."
-                      : "Contoh: Berkas belum lengkap atau terdapat ketidaksesuaian data."
+                      : "Contoh: Berkas belum lengkap atau terdapat ketidaksesuaian data (opsional)."
                   }
                   className={`w-full px-3.5 py-2.5 rounded-xl border focus:outline-none text-slate-800 font-medium transition ${
                     fieldError
@@ -528,7 +819,7 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
             <button
               type="button"
               disabled={loading}
-              onClick={handleInitialSubmit}
+              onClick={handleInitialClick}
               className={`px-5 py-2 rounded-xl text-white font-bold transition flex items-center gap-1.5 cursor-pointer text-xs shadow-md ${
                 verifyAction === "approve"
                   ? "bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/20"
@@ -595,6 +886,134 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
           )}
         </div>
       </div>
+
+      {/* Modal Passphrase saat Menyimpan (Berlaku untuk Setuju maupun Tolak) */}
+      {showPassphraseModal && (
+        <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-fade-in">
+          <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col">
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+              <div className="flex items-center gap-2">
+                <div
+                  className={`p-2 rounded-xl border ${
+                    verifyAction === "approve"
+                      ? "bg-emerald-50 text-emerald-600 border-emerald-200"
+                      : "bg-rose-50 text-rose-600 border-rose-200"
+                  }`}
+                >
+                  <KeyRound className="h-5 w-5" />
+                </div>
+                <div>
+                  <h4 className="font-extrabold text-slate-900 text-sm">
+                    Konfirmasi Passphrase Biro 01
+                  </h4>
+                  <p className="text-xs text-slate-500">
+                    {verifyAction === "approve"
+                      ? "Otorisasi tanda tangan & persetujuan berkas"
+                      : "Otorisasi penolakan & pengembalian berkas"}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowPassphraseModal(false)}
+                className="p-1 text-slate-400 hover:text-slate-600 rounded-lg cursor-pointer"
+              >
+                <XCircle className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4 text-xs">
+              <div
+                className={`p-3 rounded-xl border flex items-center gap-2 ${
+                  verifyAction === "approve"
+                    ? "bg-emerald-50/70 border-emerald-200 text-emerald-800"
+                    : "bg-rose-50/70 border-rose-200 text-rose-800"
+                }`}
+              >
+                {verifyAction === "approve" ? (
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                ) : (
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600" />
+                )}
+                <span className="font-semibold leading-relaxed">
+                  {verifyAction === "approve"
+                    ? "Seluruh checklist dokumen lengkap. Dokumen akan Disetujui."
+                    : "Terdapat berkas yang belum lengkap. Dokumen akan Ditolak."}
+                </span>
+              </div>
+
+              <p className="text-slate-600 leading-relaxed">
+                Silakan masukkan <strong>Passphrase Biro 01</strong> Anda untuk mengonfirmasi dan memproses tindakan ini.
+              </p>
+
+              <div className="space-y-1.5">
+                <label className="block font-bold text-slate-700">
+                  Passphrase <span className="text-rose-500">*</span>
+                </label>
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                    <Lock className="h-4 w-4" />
+                  </div>
+                  <input
+                    type="password"
+                    autoFocus
+                    value={passphrase}
+                    onChange={(e) => {
+                      setPassphrase(e.target.value);
+                      if (fieldError) setFieldError(null);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        executeVerification(passphrase);
+                      }
+                    }}
+                    placeholder="Masukkan Passphrase Anda..."
+                    className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-300 bg-white font-medium text-slate-800 text-xs focus:outline-blue-500 focus:border-blue-500 shadow-2xs"
+                  />
+                </div>
+                {fieldError && (
+                  <p className="text-rose-600 text-[11px] font-semibold mt-1">
+                    {fieldError}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="px-6 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowPassphraseModal(false)}
+                className="px-4 py-2 border border-slate-200 rounded-xl text-slate-600 font-bold hover:bg-slate-100 transition cursor-pointer text-xs"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => executeVerification(passphrase)}
+                className={`px-5 py-2 rounded-xl text-white font-bold transition flex items-center gap-1.5 cursor-pointer text-xs shadow-md ${
+                  verifyAction === "approve"
+                    ? "bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/20"
+                    : "bg-rose-600 hover:bg-rose-700 shadow-rose-600/20"
+                }`}
+              >
+                {verifyAction === "approve" ? (
+                  <CheckCircle2 className="h-4 w-4" />
+                ) : (
+                  <XCircle className="h-4 w-4" />
+                )}
+                <span>
+                  {loading
+                    ? "Memproses..."
+                    : verifyAction === "approve"
+                    ? "Setujui & Konfirmasi"
+                    : "Tolak & Konfirmasi"}
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

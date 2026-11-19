@@ -136,7 +136,7 @@ export const sipanduApi = {
     });
     return res.json();
   },
-  verifyDocument: async (id: number, payload: { action: string; pesan?: string; verifier_name?: string; verifier_role?: string; verifier_id?: string }) => {
+  verifyDocument: async (id: number, payload: { action: string; pesan?: string; verifier_name?: string; verifier_role?: string; verifier_id?: string; passphrase?: string }) => {
     const res = await fetch(`${API_BASE}/documents/${id}/verify`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -272,9 +272,11 @@ export const sipanduApi = {
   },
 
   // Master Data: Jenis Dokumen
-  getMasterJenisDokumen: async (params?: { search?: string }) => {
+  getMasterJenisDokumen: async (params?: { search?: string; limit?: number; offset?: number }) => {
     const query = new URLSearchParams();
     if (params?.search) query.append("search", params.search);
+    if (params?.limit) query.append("limit", String(params.limit));
+    if (params?.offset !== undefined) query.append("offset", String(params.offset));
     const queryString = query.toString() ? `?${query.toString()}` : "";
     const res = await fetch(`${API_BASE}/master/jenis-dokumen${queryString}`);
     return res.json();
@@ -297,6 +299,106 @@ export const sipanduApi = {
   },
   deleteMasterJenisDokumen: async (id: number) => {
     const res = await fetch(`${API_BASE}/master/jenis-dokumen/${id}`, {
+      method: "DELETE",
+    });
+    return res.json();
+  },
+
+  // Master Data: Jenis Pembayaran
+  getMasterJenisPembayaran: async (params?: { search?: string; limit?: number; offset?: number }) => {
+    const query = new URLSearchParams();
+    if (params?.search) query.append("search", params.search);
+    if (params?.limit) query.append("limit", String(params.limit));
+    if (params?.offset !== undefined) query.append("offset", String(params.offset));
+    const queryString = query.toString() ? `?${query.toString()}` : "";
+    const res = await fetch(`${API_BASE}/master/jenis-pembayaran${queryString}`);
+    return res.json();
+  },
+  createMasterJenisPembayaran: async (data: { nama: string; keterangan?: string; is_active?: boolean }) => {
+    const res = await fetch(`${API_BASE}/master/jenis-pembayaran`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    return res.json();
+  },
+  updateMasterJenisPembayaran: async (id: number, data: { nama?: string; keterangan?: string; is_active?: boolean }) => {
+    const res = await fetch(`${API_BASE}/master/jenis-pembayaran/${id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    return res.json();
+  },
+  deleteMasterJenisPembayaran: async (id: number) => {
+    const res = await fetch(`${API_BASE}/master/jenis-pembayaran/${id}`, {
+      method: "DELETE",
+    });
+    return res.json();
+  },
+
+  // Master Data: Jenis Tagihan
+  getMasterJenisTagihan: async (params?: { search?: string; kategori?: string; status?: string }) => {
+    const query = new URLSearchParams();
+    if (params?.search) query.append("search", params.search);
+    if (params?.kategori && params.kategori !== "ALL") query.append("kategori", params.kategori);
+    if (params?.status && params.status !== "ALL") query.append("status", params.status);
+    const queryString = query.toString() ? `?${query.toString()}` : "";
+    const res = await fetch(`${API_BASE}/master/jenis-tagihan${queryString}`);
+    return res.json();
+  },
+  createMasterJenisTagihan: async (data: { nama: string; kategori: string; keterangan?: string; is_active?: boolean; status?: string }) => {
+    const res = await fetch(`${API_BASE}/master/jenis-tagihan`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    return res.json();
+  },
+  updateMasterJenisTagihan: async (id: number, data: { nama?: string; kategori?: string; keterangan?: string; is_active?: boolean; status?: string }) => {
+    const res = await fetch(`${API_BASE}/master/jenis-tagihan/${id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    return res.json();
+  },
+  deleteMasterJenisTagihan: async (id: number) => {
+    const res = await fetch(`${API_BASE}/master/jenis-tagihan/${id}`, {
+      method: "DELETE",
+    });
+    return res.json();
+  },
+
+  // Master Data: Kategori
+  getMasterKategori: async (params?: { search?: string; status?: string; limit?: number; offset?: number }) => {
+    const query = new URLSearchParams();
+    if (params?.search) query.append("search", params.search);
+    if (params?.status && params.status !== "ALL") query.append("status", params.status);
+    if (params?.limit) query.append("limit", String(params.limit));
+    if (params?.offset !== undefined) query.append("offset", String(params.offset));
+    const queryString = query.toString() ? `?${query.toString()}` : "";
+    const res = await fetch(`${API_BASE}/master/kategori${queryString}`);
+    return res.json();
+  },
+  createMasterKategori: async (data: { nama: string; jenis_dokumen?: string; is_active?: boolean; status?: string }) => {
+    const res = await fetch(`${API_BASE}/master/kategori`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    return res.json();
+  },
+  updateMasterKategori: async (id: number, data: { nama?: string; jenis_dokumen?: string; is_active?: boolean; status?: string }) => {
+    const res = await fetch(`${API_BASE}/master/kategori/${id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    return res.json();
+  },
+  deleteMasterKategori: async (id: number) => {
+    const res = await fetch(`${API_BASE}/master/kategori/${id}`, {
       method: "DELETE",
     });
     return res.json();

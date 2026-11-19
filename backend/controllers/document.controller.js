@@ -32,13 +32,14 @@ class DocumentController {
 
   async verifyDocument(req, res) {
     try {
-      const { action, pesan, verifier_name, verifier_role, verifier_id } = req.body;
+      const { action, pesan, verifier_name, verifier_role, verifier_id, passphrase } = req.body;
       const doc = await documentService.verifyDocument(req.params.id, {
         action,
         pesan,
         verifier_name,
         verifier_role,
         verifier_id,
+        passphrase,
       });
 
       const message =

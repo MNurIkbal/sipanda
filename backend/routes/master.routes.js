@@ -15,4 +15,22 @@ router.post('/jenis-dokumen', (req, res) => masterController.createJenisDokumen(
 router.put('/jenis-dokumen/:id', (req, res) => masterController.updateJenisDokumen(req, res));
 router.delete('/jenis-dokumen/:id', (req, res) => masterController.deleteJenisDokumen(req, res));
 
+// Master Jenis Pembayaran Routes
+router.get('/jenis-pembayaran', (req, res) => masterController.getJenisPembayaran(req, res));
+router.post('/jenis-pembayaran', (req, res) => masterController.createJenisPembayaran(req, res));
+router.put('/jenis-pembayaran/:id', (req, res) => masterController.updateJenisPembayaran(req, res));
+router.delete('/jenis-pembayaran/:id', (req, res) => masterController.deleteJenisPembayaran(req, res));
+
+// Master Jenis Tagihan Routes
+router.get('/jenis-tagihan', (req, res) => masterController.getJenisTagihan(req, res));
+router.post('/jenis-tagihan', (req, res) => masterController.createJenisTagihan(req, res));
+router.put('/jenis-tagihan/:id', (req, res) => masterController.updateJenisTagihan(req, res));
+router.delete('/jenis-tagihan/:id', (req, res) => masterController.deleteJenisTagihan(req, res));
+
+// Master Kategori Routes
+router.get('/kategori', (req, res) => masterController.getKategori(req, res));
+router.post('/kategori', (req, res) => masterController.createKategori(req, res));
+router.put('/kategori/:id', (req, res) => masterController.updateKategori(req, res));
+router.delete('/kategori/:id', (req, res) => masterController.deleteKategori(req, res));
+
 module.exports = router;

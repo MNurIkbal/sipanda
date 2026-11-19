@@ -38,6 +38,7 @@ export interface PaymentDocument {
   tanggal_pengajuan: string;
 
   jenis_dokumen?: string;
+  jenis_tagihan?: string;
   kategori_pengadaan?: "Pengadaan Barang / Jasa" | "Harwat(Pemeliharaan dan Perawatan)" | string;
   perihal?: string;
   tanggal_dokumen?: string | null;
@@ -53,8 +54,11 @@ export interface PaymentDocument {
   official_docs_data?: Record<string, any>;
   catatan_revisi?: string;
   catatan_verifikasi?: string;
+  catatan_perbaikan?: string;
   tanggal_verifikasi?: string | null;
   verified_by_name?: string | null;
+  verified_by_unit?: string | null;
+  verified_by_role?: string | null;
   legend_status: string;
   legend_color: string;
   attachments: Attachment[];
@@ -108,6 +112,9 @@ export interface AppNotification {
 export interface MasterItem {
   id: number;
   nama: string;
+  kategori?: string | null;
+  jenis_dokumen?: string | null;
+  status?: string;
   keterangan?: string | null;
   is_active?: boolean;
   created_at?: string;
