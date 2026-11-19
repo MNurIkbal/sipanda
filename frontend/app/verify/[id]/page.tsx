@@ -3,6 +3,7 @@
 import React, { useEffect, useState, Suspense } from "react";
 import { useParams } from "next/navigation";
 import { CheckCircle2, ShieldAlert, FileText, Calendar, Building2, User, Loader2 } from "lucide-react";
+import { decryptDocId } from "@/lib/cryptoId";
 
 interface VerificationData {
   id: number;
@@ -33,8 +34,18 @@ function VerifyContent() {
     const fetchDoc = async () => {
       try {
         setLoading(true);
+        // Dekripsi token ID dari parameter URL (mendukung hex token terenkripsi maupun ID numerik)
+        const paramStr = Array.isArray(docId) ? docId[0] : String(docId);
+        const resolvedId = decryptDocId(paramStr);
+
+        if (!resolvedId) {
+          setError("Tanda tangan digital tidak valid atau tautan verifikasi rusak.");
+          setLoading(false);
+          return;
+        }
+
         const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
-        const res = await fetch(`${apiBase}/documents/${docId}`);
+        const res = await fetch(`${apiBase}/documents/${resolvedId}`);
         const json = await res.json();
         if (json.success && json.data) {
           setData(json.data);
