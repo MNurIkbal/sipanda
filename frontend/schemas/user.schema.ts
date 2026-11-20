@@ -3,7 +3,8 @@ export interface UserFormInput {
   email: string;
   password?: string;
   full_name: string;
-  role: 'biro_01' | 'ppk' | 'superadmin' | string;
+  role: 'biro_01' | 'ppk' | 'superadmin' | 'delegate' | string;
+  delegate_for_user_id?: number | string | null;
   nip?: string;
   unit_kerja?: string;
   phone?: string;
@@ -14,6 +15,7 @@ export interface UserValidationError {
   password?: string;
   full_name?: string;
   role?: string;
+  delegate_for_user_id?: string;
   nip?: string;
   unit_kerja?: string;
   phone?: string;
@@ -74,9 +76,19 @@ export const userValidationSchema = {
 
   // Aturan Validasi Role
   validateRole: (role: string): string | null => {
-    const validRoles = ["biro_01", "ppk", "superadmin"];
+    const validRoles = ["biro_01", "ppk", "superadmin", "delegate"];
     if (!role || !validRoles.includes(role)) {
-      return "Role harus dipilih: Biro 01, PPK, atau Superadmin!";
+      return "Role harus dipilih: Biro 01, PPK, Superadmin, atau Delegate!";
+    }
+    return null;
+  },
+
+  // Aturan Validasi Delegate For User (wajib jika role == delegate)
+  validateDelegateFor: (role: string, delegateForId?: number | string | null): string | null => {
+    if (role === "delegate") {
+      if (!delegateForId || String(delegateForId).trim() === "") {
+        return "Pengguna Biro 01 yang didelegasikan wajib dipilih!";
+      }
     }
     return null;
   },
@@ -132,6 +144,9 @@ export const userValidationSchema = {
 
     const roleErr = userValidationSchema.validateRole(data.role);
     if (roleErr) errors.role = roleErr;
+
+    const delegateErr = userValidationSchema.validateDelegateFor(data.role, data.delegate_for_user_id);
+    if (delegateErr) errors.delegate_for_user_id = delegateErr;
 
     const nipErr = userValidationSchema.validateNip(data.nip);
     if (nipErr) errors.nip = nipErr;

@@ -272,7 +272,7 @@ export const Header: React.FC<HeaderProps> = ({
                           </div>
                           <p className="text-xs font-bold text-slate-700">Belum ada notifikasi</p>
                           <p className="text-[10px] text-slate-400 mt-0.5">
-                            {currentUser?.role === "biro_01"
+                            {currentUser?.role === "biro_01" || currentUser?.role === "delegate"
                               ? "Notifikasi dokumen baru dari PPK dan revisi akan muncul di sini."
                               : "Notifikasi dokumen disetujui atau dikembalikan akan muncul di sini."}
                           </p>
@@ -307,7 +307,7 @@ export const Header: React.FC<HeaderProps> = ({
                                 const doc = documents.find((d) => d.id === notif.document_id || d.nomor_surat === notif.nomor_surat);
                                 if (doc) {
                                   setShowNotificationMenu(false);
-                                  if (currentUser?.role === "biro_01" && (notif.type === "new_submission" || notif.type === "resubmission")) {
+                                  if ((currentUser?.role === "biro_01" || currentUser?.role === "delegate") && (notif.type === "new_submission" || notif.type === "resubmission")) {
                                     openVerifyModal(doc);
                                   } else if (currentUser?.role === "ppk" && notif.type === "rejected") {
                                     openRevisiModal(doc);
@@ -360,6 +360,8 @@ export const Header: React.FC<HeaderProps> = ({
                       <span className="text-[10px] text-slate-400 font-medium">
                         {currentUser?.role === "biro_01"
                           ? "Role: Biro 01"
+                          : currentUser?.role === "delegate"
+                          ? "Role: Biro 01 (Delegate)"
                           : currentUser?.role === "ppk"
                           ? "Role: PPK Pengadaan"
                           : "Role: Superadmin"}
@@ -397,6 +399,8 @@ export const Header: React.FC<HeaderProps> = ({
                   <div className="text-[10px] text-slate-400 font-semibold leading-tight">
                     {currentUser?.role === "biro_01"
                       ? "Biro 01"
+                      : currentUser?.role === "delegate"
+                      ? "Biro 01 (Delegate)"
                       : currentUser?.role === "superadmin"
                       ? "Superadmin"
                       : "PPK"}
@@ -428,6 +432,8 @@ export const Header: React.FC<HeaderProps> = ({
                         <ShieldCheck className="h-3 w-3" />
                         {currentUser?.role === "biro_01"
                           ? "Biro 01"
+                          : currentUser?.role === "delegate"
+                          ? "Biro 01 (Delegate)"
                           : currentUser?.role === "superadmin"
                           ? "Superadmin"
                           : "PPK"}

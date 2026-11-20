@@ -25,12 +25,14 @@ import {
   ArrowUpRight,
   Calendar,
   AlertCircle,
+  Archive,
+  Download,
 } from "lucide-react";
 import { PaymentDocument, User } from "@/types/sipandu.types";
 import { formatDateID } from "@/lib/dateFormat";
 import { sipanduApi } from "@/services/api.service";
 import { GenerateOfficialDocModal } from "./GenerateOfficialDocModal";
-import { GeneratorType, printOfficialDoc } from "@/lib/officialDocPdf";
+import { GeneratorType, printOfficialDoc, downloadOfficialDocPdf } from "@/lib/officialDocPdf";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { dateRangeFilterSchema, DateRangeFilterErrors } from "@/schemas/document.schema";
 import { AlertDialog } from "@/components/ui/AlertDialog";
@@ -167,14 +169,14 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
           if (updatedFromParent) {
             return { ...localDoc, ...updatedFromParent };
           }
-          if (currentUser?.role === "biro_01" && !parentMap.has(localDoc.id)) {
+          if ((currentUser?.role === "biro_01" || currentUser?.role === "delegate") && !parentMap.has(localDoc.id)) {
             return { ...localDoc, status: "dikembalikan" as const };
           }
           return localDoc;
         })
         .filter((doc) => {
           if (
-            currentUser?.role === "biro_01" &&
+            (currentUser?.role === "biro_01" || currentUser?.role === "delegate") &&
             (doc.status === "dikembalikan" || doc.status === "ditolak" || doc.status === "draft")
           ) {
             removedCount++;
@@ -240,14 +242,42 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
 
   // Print berkas resmi (BAST, BAP, BAPP) dan otomatis ubah status ke 'review' jika dibuka oleh Biro 01
   const handlePrintDoc = async (doc: PaymentDocument, type: GeneratorType) => {
-    await printOfficialDoc(doc, type);
+    await printOfficialDoc(doc, type, undefined, currentUser);
     setOpenDropdownId(null);
 
     if (
-      currentUser?.role === "biro_01" &&
+      (currentUser?.role === "biro_01" || currentUser?.role === "delegate") &&
       (doc.status === "submit_dokumen" || doc.status === "menunggu_verifikasi" || doc.status === "menunggu_verifikasi_ulang")
     ) {
       // Optimistic update status lokal di list Dokumen Pendukung
+      setDocuments((prev) =>
+        prev.map((d) =>
+          d.id === doc.id
+            ? { ...d, status: "review", legend_status: "Review", legend_color: "blue" }
+            : d
+        )
+      );
+
+      try {
+        await sipanduApi.markAsReview(doc.id, {
+          user_name: currentUser.full_name,
+          user_role: currentUser.role,
+        });
+        await fetchDocumentsFromApi();
+        if (onRefresh) onRefresh();
+      } catch (e) {}
+    }
+  };
+
+  // Download berkas resmi (BAST, BAP, BAPP) sebagai PDF langsung
+  const handleDownloadDoc = async (doc: PaymentDocument, type: GeneratorType) => {
+    await downloadOfficialDocPdf(doc, type, undefined, currentUser);
+    setOpenDropdownId(null);
+
+    if (
+      (currentUser?.role === "biro_01" || currentUser?.role === "delegate") &&
+      (doc.status === "submit_dokumen" || doc.status === "menunggu_verifikasi" || doc.status === "menunggu_verifikasi_ulang")
+    ) {
       setDocuments((prev) =>
         prev.map((d) =>
           d.id === doc.id
@@ -550,33 +580,59 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
                       {/* Status Berkas Resmi (BAST, BAP, BAPP) */}
                       <td className="px-5 py-4 whitespace-nowrap">
                         <div className="flex items-center gap-1.5">
-                          <span
-                            className={`px-2.5 py-1 rounded-lg font-bold text-[10px] tracking-wide transition shadow-2xs border ${
-                              doc.bast_generated
-                                ? "bg-emerald-50 text-emerald-700 border-emerald-300 ring-1 ring-emerald-400/20"
-                                : "bg-slate-100 text-slate-400 border-slate-200"
-                            }`}
-                          >
-                            BAST {doc.bast_generated ? "✓" : "-"}
-                          </span>
-                          <span
-                            className={`px-2.5 py-1 rounded-lg font-bold text-[10px] tracking-wide transition shadow-2xs border ${
-                              doc.bap_generated
-                                ? "bg-emerald-50 text-emerald-700 border-emerald-300 ring-1 ring-emerald-400/20"
-                                : "bg-slate-100 text-slate-400 border-slate-200"
-                            }`}
-                          >
-                            BAP {doc.bap_generated ? "✓" : "-"}
-                          </span>
-                          <span
-                            className={`px-2.5 py-1 rounded-lg font-bold text-[10px] tracking-wide transition shadow-2xs border ${
-                              doc.bapp_generated
-                                ? "bg-emerald-50 text-emerald-700 border-emerald-300 ring-1 ring-emerald-400/20"
-                                : "bg-slate-100 text-slate-400 border-slate-200"
-                            }`}
-                          >
-                            BAPP {doc.bapp_generated ? "✓" : "-"}
-                          </span>
+                          {doc.bast_generated ? (
+                            <button
+                              type="button"
+                              onClick={() => handleDownloadDoc(doc, "BAST")}
+                              title="Klik untuk Unduh PDF BAST"
+                              className="px-2.5 py-1 rounded-lg font-bold text-[10px] tracking-wide transition shadow-2xs border bg-emerald-50 text-emerald-700 border-emerald-300 ring-1 ring-emerald-400/20 hover:bg-emerald-100 hover:scale-105 active:scale-95 flex items-center gap-1 cursor-pointer"
+                            >
+                              <span>BAST ✓</span>
+                              <Download className="h-2.5 w-2.5 opacity-70" />
+                            </button>
+                          ) : (
+                            <span
+                              className="px-2.5 py-1 rounded-lg font-bold text-[10px] tracking-wide border bg-slate-100 text-slate-400 border-slate-200"
+                            >
+                              BAST -
+                            </span>
+                          )}
+
+                          {doc.bap_generated ? (
+                            <button
+                              type="button"
+                              onClick={() => handleDownloadDoc(doc, "BAP")}
+                              title="Klik untuk Unduh PDF BAP"
+                              className="px-2.5 py-1 rounded-lg font-bold text-[10px] tracking-wide transition shadow-2xs border bg-emerald-50 text-emerald-700 border-emerald-300 ring-1 ring-emerald-400/20 hover:bg-emerald-100 hover:scale-105 active:scale-95 flex items-center gap-1 cursor-pointer"
+                            >
+                              <span>BAP ✓</span>
+                              <Download className="h-2.5 w-2.5 opacity-70" />
+                            </button>
+                          ) : (
+                            <span
+                              className="px-2.5 py-1 rounded-lg font-bold text-[10px] tracking-wide border bg-slate-100 text-slate-400 border-slate-200"
+                            >
+                              BAP -
+                            </span>
+                          )}
+
+                          {doc.bapp_generated ? (
+                            <button
+                              type="button"
+                              onClick={() => handleDownloadDoc(doc, "BAPP")}
+                              title="Klik untuk Unduh PDF BAPP"
+                              className="px-2.5 py-1 rounded-lg font-bold text-[10px] tracking-wide transition shadow-2xs border bg-emerald-50 text-emerald-700 border-emerald-300 ring-1 ring-emerald-400/20 hover:bg-emerald-100 hover:scale-105 active:scale-95 flex items-center gap-1 cursor-pointer"
+                            >
+                              <span>BAPP ✓</span>
+                              <Download className="h-2.5 w-2.5 opacity-70" />
+                            </button>
+                          ) : (
+                            <span
+                              className="px-2.5 py-1 rounded-lg font-bold text-[10px] tracking-wide border bg-slate-100 text-slate-400 border-slate-200"
+                            >
+                              BAPP -
+                            </span>
+                          )}
                         </div>
                       </td>
 
@@ -591,7 +647,7 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
                               } else {
                                 const rect = e.currentTarget.getBoundingClientRect();
                                 const spaceBelow = window.innerHeight - rect.bottom;
-                                const popoverHeight = 220;
+                                const popoverHeight = 280;
                                 const openUpwards = spaceBelow < popoverHeight && rect.top > popoverHeight;
 
                                 setDropdownPos({
@@ -629,7 +685,7 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
                                   Generate Berkas Resmi
                                 </div>
 
-                                {/* Opsi BAST: Jika belum generate, buka Form Generator untuk diisi dulu; jika sudah generate, bisa Cetak atau Edit Form */}
+                                {/* Opsi BAST: Jika belum generate, buka Form Generator untuk diisi dulu; jika sudah generate, bisa Unduh PDF, Cetak atau Edit Form */}
                                 <div className="flex items-center justify-between hover:bg-slate-50 transition px-1">
                                   <button
                                     type="button"
@@ -645,6 +701,17 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
                                     <Printer className="h-3.5 w-3.5 text-blue-600 shrink-0" />
                                     <span>{doc.bast_generated ? "Cetak BAST" : "Generate BAST"}</span>
                                   </button>
+                                  {doc.bast_generated && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDownloadDoc(doc, "BAST")}
+                                      className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg text-xs font-semibold transition cursor-pointer flex items-center gap-1"
+                                      title="Download PDF BAST"
+                                    >
+                                      <Download className="h-3 w-3" />
+                                      <span className="text-[11px]">Unduh</span>
+                                    </button>
+                                  )}
                                   {doc.bast_generated && canEditOfficialDocs && (
                                     <button
                                       type="button"
@@ -673,6 +740,17 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
                                     <Printer className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
                                     <span>{doc.bap_generated ? "Cetak BAP" : "Generate BAP"}</span>
                                   </button>
+                                  {doc.bap_generated && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDownloadDoc(doc, "BAP")}
+                                      className="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg text-xs font-semibold transition cursor-pointer flex items-center gap-1"
+                                      title="Download PDF BAP"
+                                    >
+                                      <Download className="h-3 w-3" />
+                                      <span className="text-[11px]">Unduh</span>
+                                    </button>
+                                  )}
                                   {doc.bap_generated && canEditOfficialDocs && (
                                     <button
                                       type="button"
@@ -685,6 +763,7 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
                                     </button>
                                   )}
                                 </div>
+
                                 <div className="flex items-center justify-between hover:bg-slate-50 transition px-1">
                                   <button
                                     type="button"
@@ -700,6 +779,17 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
                                     <Printer className="h-3.5 w-3.5 text-blue-600 shrink-0" />
                                     <span>{doc.bapp_generated ? "Cetak BAPP" : "Generate BAPP"}</span>
                                   </button>
+                                  {doc.bapp_generated && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDownloadDoc(doc, "BAPP")}
+                                      className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg text-xs font-semibold transition cursor-pointer flex items-center gap-1"
+                                      title="Download PDF BAPP"
+                                    >
+                                      <Download className="h-3 w-3" />
+                                      <span className="text-[11px]">Unduh</span>
+                                    </button>
+                                  )}
                                   {doc.bapp_generated && canEditOfficialDocs && (
                                     <button
                                       type="button"
@@ -739,6 +829,20 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
                                       </span>
                                     </button>
                                   )}
+
+                                {/* Tombol Download All Dokumen (ZIP) */}
+                                <div className="pt-1 mt-1 border-t border-slate-100">
+                                  <a
+                                    href={sipanduApi.downloadDocumentZipUrl(doc.id)}
+                                    download
+                                    onClick={() => setOpenDropdownId(null)}
+                                    className="w-full flex items-center gap-2 px-3.5 py-2 text-xs font-bold text-slate-700 hover:text-blue-700 hover:bg-blue-50/70 transition cursor-pointer text-left"
+                                    title="Download semua file lampiran dokumen ini dalam format ZIP"
+                                  >
+                                    <Archive className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+                                    <span>Download All Dokumen (ZIP)</span>
+                                  </a>
+                                </div>
                               </div>
                             </>
                           )}
@@ -811,6 +915,7 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
         onClose={() => setIsGeneratorModalOpen(false)}
         document={selectedDocForGenerate}
         initialType={generatorType}
+        currentUser={currentUser}
         onSuccess={() => {
           fetchDocumentsFromApi();
           if (onRefresh) onRefresh();

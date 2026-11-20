@@ -313,6 +313,8 @@ export const AuditTrailList: React.FC<AuditTrailListProps> = ({ logs: initialLog
                         >
                           {log.user_role === "biro_01"
                             ? "Biro 01"
+                            : log.user_role === "delegate"
+                            ? "Biro 01 (Delegate)"
                             : log.user_role === "ppk"
                             ? "PPK"
                             : log.user_role === "superadmin"

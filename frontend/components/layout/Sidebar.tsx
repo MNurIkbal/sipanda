@@ -116,7 +116,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onMobileCl
       return item.id === "dashboard" || item.id === "monitoring" || item.id === "documents" || item.id === "supporting-documents";
     }
 
-    if (currentUser?.role === "biro_01") {
+    if (currentUser?.role === "biro_01" || currentUser?.role === "delegate") {
       return item.id !== "users" && item.id !== "master";
     }
 
@@ -202,7 +202,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onMobileCl
         <div className="relative overflow-hidden rounded-2xl bg-white/[0.04] backdrop-blur-md p-3.5 text-white shadow-lg border border-white/[0.08]">
           <div className="flex items-center gap-3">
             <div className="p-2 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/30 ring-1 ring-white/20 shrink-0">
-              {currentUser?.role === "biro_01" ? (
+              {currentUser?.role === "biro_01" || currentUser?.role === "delegate" ? (
                 <ShieldCheck className="h-4 w-4" />
               ) : (
                 <Users className="h-4 w-4" />
@@ -212,6 +212,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onMobileCl
               <div className="font-extrabold text-xs text-white truncate tracking-tight">
                 {currentUser?.role === "biro_01"
                   ? "Biro 01"
+                  : currentUser?.role === "delegate"
+                  ? "Biro 01 (Delegate)"
                   : currentUser?.role === "superadmin"
                   ? "Super Administrator"
                   : "PPK "}

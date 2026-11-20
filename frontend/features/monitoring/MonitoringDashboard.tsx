@@ -178,7 +178,7 @@ export const MonitoringDashboard: React.FC<MonitoringDashboardProps> = ({
 
             {/* Quick Action Buttons */}
             <div className="pt-2 flex flex-wrap items-center gap-3">
-              {currentUser?.role !== "biro_01" && (
+              {currentUser?.role !== "biro_01" && currentUser?.role !== "delegate" && (
                 <button
                   type="button"
                   onClick={onNavigateToUpload}
@@ -223,8 +223,8 @@ export const MonitoringDashboard: React.FC<MonitoringDashboardProps> = ({
         </div>
       </div>
 
-      {/* 2. GRID KPI CARDS UTAMA (Tahapan: Draft -> Submit -> Review -> [Ditolak jika bukan biro_01] -> Pengajuan Ulang -> Disetujui) */}
-      <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 ${currentUser?.role === "biro_01" ? "xl:grid-cols-5" : "xl:grid-cols-6"} gap-4`}>
+      {/* 2. GRID KPI CARDS UTAMA (Tahapan: Draft -> Submit -> Review -> [Ditolak jika bukan biro_01 / delegate] -> Pengajuan Ulang -> Disetujui) */}
+      <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 ${(currentUser?.role === "biro_01" || currentUser?.role === "delegate") ? "xl:grid-cols-5" : "xl:grid-cols-6"} gap-4`}>
         {/* Card 1: Draft Dokumen */}
         <div
           onClick={onNavigateToDocuments}
@@ -314,8 +314,8 @@ export const MonitoringDashboard: React.FC<MonitoringDashboardProps> = ({
           </div>
         </div>
 
-        {/* Card 4: Ditolak (Perlu Revisi) - Disembunyikan untuk role biro_01 */}
-        {currentUser?.role !== "biro_01" && (
+        {/* Card 4: Ditolak (Perlu Revisi) - Disembunyikan untuk role biro_01 & delegate */}
+        {currentUser?.role !== "biro_01" && currentUser?.role !== "delegate" && (
           <div
             onClick={onNavigateToDocuments}
             className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-rose-50/60 via-white to-white p-4 border border-rose-200/90 shadow-xs hover:shadow-xl hover:-translate-y-1 hover:border-rose-400 transition-all duration-300 cursor-pointer"
@@ -353,7 +353,7 @@ export const MonitoringDashboard: React.FC<MonitoringDashboardProps> = ({
           <div className="absolute -right-6 -top-6 w-20 h-20 bg-orange-500/10 rounded-full blur-2xl group-hover:bg-orange-500/20 transition-all"></div>
           <div className="flex items-center justify-between mb-2.5 relative z-10">
             <span className="text-[11px] font-extrabold text-orange-800 uppercase tracking-wider">
-              {currentUser?.role === "biro_01" ? "4. Pengajuan Ulang" : "5. Pengajuan Ulang"}
+              {currentUser?.role === "biro_01" || currentUser?.role === "delegate" ? "4. Pengajuan Ulang" : "5. Pengajuan Ulang"}
             </span>
             <div className="h-9 w-9 rounded-xl bg-orange-100/80 text-orange-700 flex items-center justify-center group-hover:scale-110 group-hover:bg-orange-500 group-hover:text-white transition-all duration-300 shadow-2xs">
               <RotateCcw className="h-4 w-4" />
@@ -382,7 +382,7 @@ export const MonitoringDashboard: React.FC<MonitoringDashboardProps> = ({
           <div className="absolute -right-6 -top-6 w-24 h-24 bg-white/10 rounded-full blur-xl group-hover:scale-125 transition-transform duration-500"></div>
           <div className="flex items-center justify-between mb-2.5 relative z-10">
             <span className="text-[11px] font-extrabold text-emerald-100 uppercase tracking-wider">
-              {currentUser?.role === "biro_01" ? "5. Disetujui" : "6. Disetujui"}
+              {currentUser?.role === "biro_01" || currentUser?.role === "delegate" ? "5. Disetujui" : "6. Disetujui"}
             </span>
             <div className="h-9 w-9 rounded-xl bg-white/20 backdrop-blur-md text-white flex items-center justify-center group-hover:scale-110 group-hover:bg-white group-hover:text-emerald-600 transition-all duration-300 shadow-2xs">
               <CheckCircle2 className="h-4 w-4" />
@@ -439,11 +439,11 @@ export const MonitoringDashboard: React.FC<MonitoringDashboardProps> = ({
                   { label: "1. Draft", value: draftCount, color: "#64748b", desc: "Berkas konsep awal PPK" },
                   { label: "2. Submit", value: submitCount, color: "#f59e0b", desc: "Menunggu pemeriksaan berkas" },
                   { label: "3. Review", value: reviewCount, color: "#3b82f6", desc: "Sedang diuji oleh Biro 01" },
-                  ...(currentUser?.role !== "biro_01"
+                  ...(currentUser?.role !== "biro_01" && currentUser?.role !== "delegate"
                     ? [{ label: "4. Ditolak", value: rejectedCount, color: "#f43f5e", desc: "Dikembalikan untuk revisi PPK" }]
                     : []),
-                  { label: currentUser?.role === "biro_01" ? "4. Ulang" : "5. Ulang", value: resubmittedCount, color: "#f97316", desc: "Pasca revisi / perbaikan PPK" },
-                  { label: currentUser?.role === "biro_01" ? "5. Selesai" : "6. Selesai", value: approvedCount, color: "#10b981", desc: "Lolos verifikasi lengkap & valid" },
+                  { label: (currentUser?.role === "biro_01" || currentUser?.role === "delegate") ? "4. Ulang" : "5. Ulang", value: resubmittedCount, color: "#f97316", desc: "Pasca revisi / perbaikan PPK" },
+                  { label: (currentUser?.role === "biro_01" || currentUser?.role === "delegate") ? "5. Selesai" : "6. Selesai", value: approvedCount, color: "#10b981", desc: "Lolos verifikasi lengkap & valid" },
                 ];
 
                 const maxVal = Math.max(1, ...stages.map((s) => s.value));
@@ -753,8 +753,8 @@ export const MonitoringDashboard: React.FC<MonitoringDashboardProps> = ({
                 </div>
               </div>
 
-              {/* 4. Nilai Ditolak - Disembunyikan untuk role biro_01 */}
-              {currentUser?.role !== "biro_01" && (
+              {/* 4. Nilai Ditolak - Disembunyikan untuk role biro_01 & delegate */}
+              {currentUser?.role !== "biro_01" && currentUser?.role !== "delegate" && (
                 <div className="flex items-center justify-between p-2.5 rounded-xl bg-rose-50/60 border border-rose-200/80">
                   <div className="flex items-center gap-2.5">
                     <div className="h-7 w-7 rounded-lg bg-rose-500 text-white flex items-center justify-center shadow-xs">

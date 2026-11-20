@@ -5,6 +5,7 @@ const { upload } = require('../config/multer.config');
 const router = express.Router();
 
 router.get('/', (req, res) => documentController.getAllDocuments(req, res));
+router.get('/:id/download-zip', (req, res) => documentController.downloadDocumentZip(req, res));
 router.get('/:id', (req, res) => documentController.getDocumentById(req, res));
 
 router.post('/', upload.array('files', 10), (req, res) => documentController.createDocument(req, res));

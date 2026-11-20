@@ -61,16 +61,49 @@ class UserService {
       throw new Error('Role akses wajib dipilih!');
     }
 
+    // Validasi role valid
+    const allowedRoles = ['biro_01', 'ppk', 'superadmin', 'delegate'];
+    if (!allowedRoles.includes(userData.role)) {
+      throw new Error(`Role "${userData.role}" tidak valid!`);
+    }
+
     // Validasi aturan password: min 8 karakter, huruf besar & kecil
     const passwordCheck = validatePasswordSecurity(userData.password);
     if (!passwordCheck.valid) {
       throw new Error(passwordCheck.message);
     }
 
-    // Periksa keunikan email
-    const existing = await userRepository.findByEmail(userData.email);
-    if (existing) {
-      throw new Error(`Email "${userData.email}" sudah terdaftar di sistem!`);
+    // Periksa keunikan email (Email tidak boleh sama / harus unik)
+    const existingEmail = await userRepository.findByEmail(userData.email);
+    if (existingEmail) {
+      throw new Error(`Email "${userData.email}" sudah terdaftar di sistem! Silakan gunakan email lain.`);
+    }
+
+    // Periksa keunikan nama lengkap (Nama tidak boleh sama / harus unik)
+    const existingName = await userRepository.findByName(userData.full_name);
+    if (existingName) {
+      throw new Error(`Nama pengguna "${userData.full_name}" sudah terdaftar di sistem! Silakan gunakan nama lengkap lain.`);
+    }
+
+    // Validasi khusus Role Delegate:
+    // Wajib memilih akun Biro 01 yang didelegasikan
+    let delegate_for_user_id = null;
+    if (userData.role === 'delegate') {
+      if (!userData.delegate_for_user_id) {
+        throw new Error('Untuk role Delegate, akun Biro 01 yang didelegasikan wajib dipilih!');
+      }
+
+      delegate_for_user_id = parseInt(userData.delegate_for_user_id, 10);
+      const targetBiro = await userRepository.findById(delegate_for_user_id);
+      if (!targetBiro || targetBiro.role !== 'biro_01') {
+        throw new Error('Akun yang didelegasikan harus merupakan pengguna dengan role Biro 01!');
+      }
+
+      // Aturan: 1 akun delegate hanya untuk 1 biro 01, dan 1 akun biro 01 hanya boleh memiliki 1 delegate (tidak boleh 2 atau lebih)
+      const existingDelegate = await userRepository.findDelegateByBiro01Id(delegate_for_user_id);
+      if (existingDelegate) {
+        throw new Error(`Akun Biro 01 "${targetBiro.full_name}" sudah memiliki akun delegate (${existingDelegate.full_name}). 1 akun Biro 01 hanya boleh memiliki 1 akun delegate!`);
+      }
     }
 
     // Enkripsi password menggunakan SHA-256 salted hash
@@ -78,6 +111,7 @@ class UserService {
 
     const created = await userRepository.create({
       ...userData,
+      delegate_for_user_id,
       password_hash,
     });
 
@@ -88,6 +122,7 @@ class UserService {
     const user = await userRepository.findById(id);
     if (!user) throw new Error('Pengguna tidak ditemukan!');
 
+    // Periksa keunikan email jika diubah
     if (userData.email && userData.email.trim().toLowerCase() !== user.email.toLowerCase()) {
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       if (!emailRegex.test(userData.email.trim())) {
@@ -98,6 +133,38 @@ class UserService {
       if (existing && existing.id !== parseInt(id, 10)) {
         throw new Error(`Email "${userData.email}" sudah digunakan oleh pengguna lain!`);
       }
+    }
+
+    // Periksa keunikan nama jika diubah
+    if (userData.full_name && userData.full_name.trim().toLowerCase() !== user.full_name.toLowerCase()) {
+      const existingName = await userRepository.findByName(userData.full_name);
+      if (existingName && existingName.id !== parseInt(id, 10)) {
+        throw new Error(`Nama pengguna "${userData.full_name}" sudah digunakan oleh pengguna lain!`);
+      }
+    }
+
+    // Validasi jika role diubah ke delegate atau delegate_for_user_id diubah
+    const targetRole = userData.role || user.role;
+    let delegate_for_user_id = user.delegate_for_user_id;
+
+    if (targetRole === 'delegate') {
+      const selectedDelegateFor = userData.delegate_for_user_id || user.delegate_for_user_id;
+      if (!selectedDelegateFor) {
+        throw new Error('Untuk role Delegate, akun Biro 01 yang didelegasikan wajib dipilih!');
+      }
+
+      delegate_for_user_id = parseInt(selectedDelegateFor, 10);
+      const targetBiro = await userRepository.findById(delegate_for_user_id);
+      if (!targetBiro || targetBiro.role !== 'biro_01') {
+        throw new Error('Akun yang didelegasikan harus merupakan pengguna dengan role Biro 01!');
+      }
+
+      const existingDelegate = await userRepository.findDelegateByBiro01Id(delegate_for_user_id);
+      if (existingDelegate && existingDelegate.id !== parseInt(id, 10)) {
+        throw new Error(`Akun Biro 01 "${targetBiro.full_name}" sudah memiliki akun delegate (${existingDelegate.full_name}). 1 akun Biro 01 hanya boleh memiliki 1 akun delegate!`);
+      }
+    } else {
+      delegate_for_user_id = null;
     }
 
     let password_hash = undefined;
@@ -111,6 +178,7 @@ class UserService {
 
     const updated = await userRepository.update(id, {
       ...userData,
+      delegate_for_user_id,
       password_hash,
     });
 

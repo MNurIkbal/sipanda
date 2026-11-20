@@ -28,6 +28,7 @@ import { User } from "@/types/sipandu.types";
 import { sipanduApi } from "@/services/api.service";
 import { AlertDialog } from "@/components/ui/AlertDialog";
 import { userValidationSchema, UserValidationError } from "@/schemas/user.schema";
+import { SelectSearch, SelectSearchOption } from "@/components/ui/SelectSearch";
 
 interface UserManagementProps {
   currentUser: User | null;
@@ -65,16 +66,30 @@ export const UserManagement: React.FC<UserManagementProps> = ({
   // Schema Validation Errors State
   const [fieldErrors, setFieldErrors] = useState<UserValidationError>({});
 
-  // Form State: email, full_name, role (wajib), nip, unit_kerja, phone (opsional), password
-  const [form, setForm] = useState({
+  // Form State: email, full_name, role (wajib), delegate_for_user_id (wajib jika role delegate), nip, unit_kerja, phone (opsional), password
+  const [form, setForm] = useState<{
+    email: string;
+    password: string;
+    full_name: string;
+    nip: string;
+    role: string;
+    delegate_for_user_id: string | number;
+    unit_kerja: string;
+    phone: string;
+  }>({
     email: "",
     password: "",
     full_name: "",
     nip: "",
     role: "ppk",
+    delegate_for_user_id: "",
     unit_kerja: "",
     phone: "",
   });
+
+  // State untuk pencarian akun Biro 01 di select delegate
+  const [biroUsers, setBiroUsers] = useState<User[]>([]);
+  const [biroSearch, setBiroSearch] = useState("");
 
   // AlertDialog Delete User
   const [userToDelete, setUserToDelete] = useState<User | null>(null);
@@ -109,9 +124,27 @@ export const UserManagement: React.FC<UserManagementProps> = ({
     }
   };
 
+  // Fetch daftar akun Biro 01 untuk opsi Delegate
+  const fetchBiroUsers = async () => {
+    try {
+      const res = await sipanduApi.getUsers({
+        role: "biro_01",
+        limit: 100,
+      });
+      if (res.success && res.data) {
+        const list = Array.isArray(res.data.users) ? res.data.users : (Array.isArray(res.data) ? res.data : []);
+        setBiroUsers(list);
+      }
+    } catch (e) {}
+  };
+
   useEffect(() => {
     fetchUsersFromApi();
   }, [search, roleFilter, page, limit]);
+
+  useEffect(() => {
+    fetchBiroUsers();
+  }, []);
 
   // Validasi Password Security dari schema
   const validatePasswordRules = (pwd: string) => {
@@ -132,12 +165,15 @@ export const UserManagement: React.FC<UserManagementProps> = ({
     setEditingUserId(null);
     setShowPasswordText(false);
     setFieldErrors({});
+    setBiroSearch("");
+    fetchBiroUsers();
     setForm({
       email: "",
       password: "",
       full_name: "",
       nip: "",
       role: "ppk",
+      delegate_for_user_id: "",
       unit_kerja: "",
       phone: "",
     });
@@ -150,12 +186,15 @@ export const UserManagement: React.FC<UserManagementProps> = ({
     setEditingUserId(user.id);
     setShowPasswordText(false);
     setFieldErrors({});
+    setBiroSearch("");
+    fetchBiroUsers();
     setForm({
       email: user.email || "",
       password: "", // Kosong jika tidak ingin ganti password
       full_name: user.full_name || "",
       nip: user.nip || "",
       role: user.role || "ppk",
+      delegate_for_user_id: user.delegate_for_user_id || "",
       unit_kerja: user.unit_kerja || "",
       phone: user.phone || "",
     });
@@ -195,6 +234,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({
           email: form.email,
           full_name: form.full_name,
           role: form.role,
+          delegate_for_user_id: form.role === "delegate" ? form.delegate_for_user_id : null,
           nip: form.nip,
           unit_kerja: form.unit_kerja,
           phone: form.phone,
@@ -313,6 +353,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({
               >
                 <option value="ALL">Semua Role</option>
                 <option value="biro_01">Biro 01 (Verifikator)</option>
+                <option value="delegate">Delegate (Biro 01)</option>
                 <option value="ppk">PPK (Pengaju)</option>
                 <option value="superadmin">Superadmin</option>
               </select>
@@ -389,6 +430,12 @@ export const UserManagement: React.FC<UserManagementProps> = ({
 
                     <td className="px-5 py-3.5 whitespace-nowrap">
                       <div className="font-bold text-slate-900 text-sm tracking-tight">{user.full_name}</div>
+                      {user.role === "delegate" && user.delegate_for_name && (
+                        <div className="text-[11px] text-amber-700 font-semibold mt-0.5 flex items-center gap-1">
+                          <span>↳ Delegasi dari:</span>
+                          <span className="font-bold">{user.delegate_for_name}</span>
+                        </div>
+                      )}
                     </td>
 
                     <td className="px-5 py-3.5 whitespace-nowrap font-semibold text-slate-800 text-sm">
@@ -400,6 +447,8 @@ export const UserManagement: React.FC<UserManagementProps> = ({
                         className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold shadow-2xs ${
                           user.role === "biro_01"
                             ? "bg-emerald-50 text-emerald-800 border border-emerald-300"
+                            : user.role === "delegate"
+                            ? "bg-amber-50 text-amber-800 border border-amber-300"
                             : user.role === "superadmin"
                             ? "bg-purple-50 text-purple-800 border border-purple-300"
                             : "bg-blue-50 text-blue-800 border border-blue-300"
@@ -407,11 +456,15 @@ export const UserManagement: React.FC<UserManagementProps> = ({
                       >
                         {user.role === "biro_01" || user.role === "superadmin" ? (
                           <ShieldCheck className="h-3.5 w-3.5" />
+                        ) : user.role === "delegate" ? (
+                          <ShieldCheck className="h-3.5 w-3.5 text-amber-600" />
                         ) : (
                           <UserCheck className="h-3.5 w-3.5" />
                         )}
                         {user.role === "biro_01"
                           ? "Biro 01"
+                          : user.role === "delegate"
+                          ? "Delegate (Biro 01)"
                           : user.role === "superadmin"
                           ? "Superadmin"
                           : "PPK"}
@@ -793,7 +846,12 @@ export const UserManagement: React.FC<UserManagementProps> = ({
                       aria-label="Pilih Role Pengguna"
                       value={form.role}
                       onChange={(e) => {
-                        setForm({ ...form, role: e.target.value });
+                        const newRole = e.target.value;
+                        setForm({
+                          ...form,
+                          role: newRole,
+                          delegate_for_user_id: newRole === "delegate" ? form.delegate_for_user_id : "",
+                        });
                         if (fieldErrors.role) setFieldErrors({ ...fieldErrors, role: undefined });
                       }}
                       className={`w-full px-3.5 py-2.5 rounded-xl border bg-white font-bold text-slate-700 transition cursor-pointer ${
@@ -804,6 +862,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({
                     >
                       <option value="ppk">PPK</option>
                       <option value="biro_01">Biro 01</option>
+                      <option value="delegate">Delegate (Biro 01)</option>
                       <option value="superadmin">Superadmin</option>
                     </select>
                     {fieldErrors.role && (
@@ -814,6 +873,48 @@ export const UserManagement: React.FC<UserManagementProps> = ({
                     )}
                   </div>
                 </div>
+
+                {/* Khusus Role Delegate: Select Search Pengguna Biro 01 yang Didelegasikan */}
+                {form.role === "delegate" && (
+                  <div className="pt-3 border-t border-slate-100 animate-in fade-in duration-150">
+                    <SelectSearch
+                      label="Pilih Akun Biro 01 yang Didelegasikan"
+                      required
+                      placeholder="Pilih akun Biro 01..."
+                      searchPlaceholder="Cari nama atau email akun Biro 01..."
+                      value={String(form.delegate_for_user_id || "")}
+                      onChange={(val) => {
+                        setForm({ ...form, delegate_for_user_id: val });
+                        if (fieldErrors.delegate_for_user_id) {
+                          setFieldErrors({ ...fieldErrors, delegate_for_user_id: undefined });
+                        }
+                      }}
+                      error={fieldErrors.delegate_for_user_id}
+                      options={biroUsers.map((bu): SelectSearchOption => {
+                        const alreadyDelegatedUser = users.find(
+                          (u) =>
+                            u.role === "delegate" &&
+                            Number(u.delegate_for_user_id) === bu.id &&
+                            u.id !== editingUserId
+                        );
+
+                        return {
+                          value: String(bu.id),
+                          label: `${bu.full_name} (${bu.email})`,
+                          description: alreadyDelegatedUser
+                            ? `Sudah didelegasikan ke: ${alreadyDelegatedUser.full_name}`
+                            : (bu.unit_kerja || "Biro 01 Keuangan"),
+                          badge: alreadyDelegatedUser ? "Sudah Ada Delegate" : undefined,
+                          badgeColor: alreadyDelegatedUser ? "amber" : undefined,
+                        };
+                      })}
+                    />
+
+                    <p className="text-[11px] text-amber-700 bg-amber-50/70 p-2.5 rounded-xl border border-amber-200/60 leading-relaxed mt-2.5">
+                      * <strong>Ketentuan Delegasi:</strong> 1 akun Delegate hanya dapat terhubung ke 1 akun Biro 01, dan setiap akun Biro 01 tidak dapat memiliki lebih dari 1 akun Delegate.
+                    </p>
+                  </div>
+                )}
               </div>
 
               {/* Card Section 3: Data Tambahan (NIP, Unit Kerja, No. Telp - Opsional) */}
@@ -886,7 +987,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({
                       Nomor Telepon / WhatsApp
                     </label>
                     <input
-                      type="text"
+                      type="number"
                       placeholder="Contoh: 08123456789 (opsional)"
                       value={form.phone}
                       onChange={(e) => {

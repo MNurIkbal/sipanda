@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { X, Printer, Download, Sparkles, Building2, User, FileText, Calendar, Lock, Plus, Trash2 } from "lucide-react";
-import { PaymentDocument } from "@/types/sipandu.types";
+import { PaymentDocument, User as CurrentUserType } from "@/types/sipandu.types";
 import { sipanduApi } from "@/services/api.service";
 import { DatePicker } from "@/components/ui/DatePicker";
 import {
@@ -20,6 +20,7 @@ interface GenerateOfficialDocModalProps {
   document: PaymentDocument | null;
   initialType?: GeneratorType;
   onSuccess?: () => void;
+  currentUser?: CurrentUserType | null;
 }
 
 export const GenerateOfficialDocModal: React.FC<GenerateOfficialDocModalProps> = ({
@@ -28,6 +29,7 @@ export const GenerateOfficialDocModal: React.FC<GenerateOfficialDocModalProps> =
   document: doc,
   initialType = "BAPP",
   onSuccess,
+  currentUser,
 }) => {
   const [docType, setDocType] = useState<GeneratorType>(initialType);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -732,13 +734,13 @@ export const GenerateOfficialDocModal: React.FC<GenerateOfficialDocModalProps> =
       });
 
       // Buka print preview PDF
-      await printOfficialDoc(doc, docType, currentFormData);
+      await printOfficialDoc(doc, docType, currentFormData, currentUser);
 
       if (onSuccess) onSuccess();
       onClose();
     } catch (err) {
       console.error("Gagal menyimpan dokumen resmi:", err);
-      await printOfficialDoc(doc, docType, currentFormData);
+      await printOfficialDoc(doc, docType, currentFormData, currentUser);
       onClose();
     } finally {
       setIsSubmitting(false);

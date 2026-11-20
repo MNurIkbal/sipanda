@@ -122,6 +122,9 @@ export const sipanduApi = {
     const res = await fetch(`${API_BASE}/documents/${id}`);
     return res.json();
   },
+  downloadDocumentZipUrl: (id: number) => {
+    return `${API_BASE}/documents/${id}/download-zip`;
+  },
   createDocument: async (formData: FormData) => {
     const res = await fetch(`${API_BASE}/documents`, {
       method: "POST",

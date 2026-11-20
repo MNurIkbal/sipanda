@@ -79,8 +79,25 @@ export function getDefaultTitle(type: GeneratorType) {
   return "BERITA ACARA PENYELESAIAN PEKERJAAN";
 }
 
-export async function printOfficialDoc(doc: PaymentDocument, type: GeneratorType, customData?: any) {
+export function formatWatermarkDateTime(date = new Date()): string {
+  const months = [
+    "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+    "Juli", "Agustus", "September", "Oktober", "November", "Desember"
+  ];
+  const day = date.getDate();
+  const month = months[date.getMonth()];
+  const year = date.getFullYear();
+  const hours = String(date.getHours()).padStart(2, "0");
+  const minutes = String(date.getMinutes()).padStart(2, "0");
+  return `${day} ${month} ${year} ${hours}:${minutes}`;
+}
+
+export async function getOfficialDocHtml(doc: PaymentDocument, type: GeneratorType, customData?: any, currentUser?: any): Promise<string> {
   const savedData = customData || doc.official_docs_data?.[type]?.formData || {};
+
+  // Text watermark pojok kanan bawah
+  const watermarkUser = currentUser?.full_name || doc.ppk_name || "Petugas";
+  const watermarkText = `${watermarkUser} | ${formatWatermarkDateTime(new Date())}`;
 
   // Generate QR Code untuk tanda tangan digital dokumen resmi
   const isApproved =
@@ -196,13 +213,7 @@ export async function printOfficialDoc(doc: PaymentDocument, type: GeneratorType
   const ppdNamaLengkapTtd = savedData.ppdNamaLengkapTtd || "";
   const ppdNipJabatanTtd = savedData.ppdNipJabatanTtd || "";
 
-  const printWindow = window.open("", "_blank");
-  if (!printWindow) {
-    console.warn("Popup blocker aktif. Izinkan popup untuk mencetak/export PDF.");
-    return false;
-  }
-
-  const html = `
+  return `
     <!DOCTYPE html>
     <html lang="id">
     <head>
@@ -431,6 +442,21 @@ export async function printOfficialDoc(doc: PaymentDocument, type: GeneratorType
         .ttd-name {
           font-weight: bold;
         }
+        .doc-watermark-corner {
+          position: fixed;
+          bottom: 12px;
+          right: 18px;
+          font-family: Arial, Helvetica, sans-serif;
+          font-size: 8.5pt;
+          font-weight: bold;
+          color: rgba(30, 41, 59, 0.75);
+          background: transparent;
+          border: none;
+          padding: 0;
+          pointer-events: none;
+          z-index: 9999;
+          letter-spacing: 0.2px;
+        }
         @media print {
           html, body {
             height: auto;
@@ -438,10 +464,22 @@ export async function printOfficialDoc(doc: PaymentDocument, type: GeneratorType
             -webkit-print-color-adjust: exact;
             print-color-adjust: exact;
           }
+          .doc-watermark-corner {
+            position: fixed;
+            bottom: 10mm;
+            right: 10mm;
+            font-size: 8pt;
+            color: rgba(30, 41, 59, 0.75);
+            background: transparent;
+            border: none;
+            padding: 0;
+          }
         }
       </style>
     </head>
     <body>
+      <!-- Watermark Pojok Kanan Bawah Sesuai Request User -->
+      <div class="doc-watermark-corner">${watermarkText}</div>
       ${type === "PPD"
       ? `
       <!-- FORMAT KHUSUS SURAT PERMINTAAN PENCAIRAN DANA (PPD) SESUAI TEMPLATE GAMBAR -->
@@ -840,10 +878,51 @@ export async function printOfficialDoc(doc: PaymentDocument, type: GeneratorType
     </body>
     </html>
   `;
+}
 
+export async function printOfficialDoc(doc: PaymentDocument, type: GeneratorType, customData?: any, currentUser?: any) {
+  const printWindow = window.open("", "_blank");
+  if (!printWindow) {
+    alert("Popup terblokir oleh browser. Harap izinkan popup untuk mencetak dokumen.");
+    return false;
+  }
+
+  const html = await getOfficialDocHtml(doc, type, customData, currentUser);
   printWindow.document.open();
   printWindow.document.write(html);
   printWindow.document.close();
   return true;
 }
+
+
+export async function downloadOfficialDocPdf(doc: PaymentDocument, type: GeneratorType, customData?: any, currentUser?: any) {
+  if (typeof window === "undefined") return false;
+
+  const rawHtml = await getOfficialDocHtml(doc, type, customData, currentUser);
+  const cleanNomor = String(doc.nomor_surat || doc.id || "berkas").replace(/[^a-zA-Z0-9_-]/g, "_");
+  const fileName = `${type}_${cleanNomor}.pdf`;
+
+  try {
+    const html2pdfModule = (await import("html2pdf.js")).default;
+
+    const container = document.createElement("div");
+    container.innerHTML = rawHtml;
+    const bodyContent = container.querySelector("body") || container;
+
+    const opt = {
+      margin: [10, 15, 10, 15] as [number, number, number, number],
+      filename: fileName,
+      image: { type: "jpeg" as const, quality: 0.98 },
+      html2canvas: { scale: 2, useCORS: true, logging: false },
+      jsPDF: { unit: "mm" as const, format: "a4" as const, orientation: "portrait" as const },
+    };
+
+    await html2pdfModule().set(opt).from(bodyContent).save();
+    return true;
+  } catch (err) {
+    console.error("Gagal download PDF via html2pdf, membuka jendela cetak/simpan PDF...", err);
+    return printOfficialDoc(doc, type, customData, currentUser);
+  }
+}
+
 

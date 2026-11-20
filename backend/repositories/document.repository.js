@@ -6,10 +6,10 @@ class DocumentRepository {
     let baseWhere = `WHERE 1=1`;
     const params = [];
 
-    // Filter khusus Biro 01:
-    // Biro 01 TIDAK BOLEH melihat dokumen yang masih berstatus 'draft'
+    // Filter khusus Biro 01 & Delegate:
+    // Biro 01 & Delegate TIDAK BOLEH melihat dokumen yang masih berstatus 'draft'
     // dan dokumen yang ditolak/dikembalikan ('dikembalikan' / 'ditolak')
-    if (user_role === 'biro_01') {
+    if (user_role === 'biro_01' || user_role === 'delegate') {
       baseWhere += ` AND d.status NOT IN ('draft', 'dikembalikan', 'ditolak')`;
     }
 

@@ -21,6 +21,18 @@ class DocumentController {
     }
   }
 
+  async downloadDocumentZip(req, res) {
+    try {
+      const zipData = await documentService.generateDocumentZip(req.params.id);
+      res.setHeader('Content-Type', 'application/zip');
+      res.setHeader('Content-Disposition', `attachment; filename="${zipData.filename}"`);
+      res.setHeader('Content-Length', zipData.buffer.length);
+      return res.send(zipData.buffer);
+    } catch (err) {
+      return errorResponse(res, err.message || 'Gagal mengunduh berkas zip dokumen', 500);
+    }
+  }
+
   async createDocument(req, res) {
     try {
       const doc = await documentService.createDocument(req.body, req.files || []);

@@ -20,6 +20,7 @@ import { PaymentDocument, User } from "@/types/sipandu.types";
 import { sipanduApi } from "@/services/api.service";
 import { validateReportExportFilter, ReportFilterErrors } from "@/schemas/report.schema";
 import { AlertDialog } from "@/components/ui/AlertDialog";
+import { DatePicker } from "@/components/ui/DatePicker";
 
 interface ReportViewProps {
   currentUser: User | null;
@@ -672,16 +673,12 @@ export const ReportView: React.FC<ReportViewProps> = ({
               <span>Tanggal Awal</span>
               <span className="text-rose-500 font-bold">*</span>
             </label>
-            <input
-              type="date"
+            <DatePicker
               value={startDate}
-              max={endDate || undefined}
-              onChange={(e) => handleStartDateChange(e.target.value)}
-              className={`w-full px-3.5 py-2 rounded-xl font-semibold text-slate-800 focus:outline-none transition shadow-2xs ${
-                filterErrors.startDate
-                  ? "bg-rose-50/60 border border-rose-400 focus:border-rose-500 focus:ring-1 focus:ring-rose-500 text-rose-900"
-                  : "bg-slate-50 border border-slate-300 focus:bg-white focus:border-blue-600 focus:ring-1 focus:ring-blue-600"
-              }`}
+              maxDate={endDate || undefined}
+              onChange={(val) => handleStartDateChange(val)}
+              placeholder="Pilih tanggal awal..."
+              hasError={!!filterErrors.startDate}
             />
             {filterErrors.startDate && (
               <div className="mt-1.5 flex items-center gap-1.5 text-[11px] font-bold text-rose-600 animate-in fade-in">
@@ -698,16 +695,12 @@ export const ReportView: React.FC<ReportViewProps> = ({
               <span>Tanggal Akhir</span>
               <span className="text-rose-500 font-bold">*</span>
             </label>
-            <input
-              type="date"
+            <DatePicker
               value={endDate}
-              min={startDate || undefined}
-              onChange={(e) => handleEndDateChange(e.target.value)}
-              className={`w-full px-3.5 py-2 rounded-xl font-semibold text-slate-800 focus:outline-none transition shadow-2xs ${
-                filterErrors.endDate
-                  ? "bg-rose-50/60 border border-rose-400 focus:border-rose-500 focus:ring-1 focus:ring-rose-500 text-rose-900"
-                  : "bg-slate-50 border border-slate-300 focus:bg-white focus:border-blue-600 focus:ring-1 focus:ring-blue-600"
-              }`}
+              minDate={startDate || undefined}
+              onChange={(val) => handleEndDateChange(val)}
+              placeholder="Pilih tanggal akhir..."
+              hasError={!!filterErrors.endDate}
             />
             {filterErrors.endDate && (
               <div className="mt-1.5 flex items-center gap-1.5 text-[11px] font-bold text-rose-600 animate-in fade-in">

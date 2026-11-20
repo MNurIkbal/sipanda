@@ -3,7 +3,9 @@ export interface User {
   email: string;
   full_name: string;
   nip?: string;
-  role: 'biro_01' | 'ppk' | 'superadmin';
+  role: 'biro_01' | 'ppk' | 'superadmin' | 'delegate';
+  delegate_for_user_id?: number | null;
+  delegate_for_name?: string | null;
   unit_kerja?: string;
   phone?: string;
   avatar_url?: string;

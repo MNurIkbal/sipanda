@@ -171,15 +171,15 @@ export const DocumentList: React.FC<DocumentListProps> = ({
           if (updatedFromParent) {
             return { ...localDoc, ...updatedFromParent };
           }
-          if (currentUser?.role === "biro_01" && !parentMap.has(localDoc.id)) {
+          if ((currentUser?.role === "biro_01" || currentUser?.role === "delegate") && !parentMap.has(localDoc.id)) {
             return { ...localDoc, status: "dikembalikan" as const };
           }
           return localDoc;
         })
         .filter((doc) => {
-          // 1. Jika role adalah Biro 01 dan dokumen baru saja diubah menjadi 'dikembalikan'/'ditolak' atau 'draft', otomatis hilangkan dari daftar Biro 01
+          // 1. Jika role adalah Biro 01 / Delegate dan dokumen baru saja diubah menjadi 'dikembalikan'/'ditolak' atau 'draft', otomatis hilangkan dari daftar
           if (
-            currentUser?.role === "biro_01" &&
+            (currentUser?.role === "biro_01" || currentUser?.role === "delegate") &&
             (doc.status === "dikembalikan" || doc.status === "ditolak" || doc.status === "draft")
           ) {
             removedCount++;
@@ -289,7 +289,7 @@ export const DocumentList: React.FC<DocumentListProps> = ({
             <span>Refresh</span>
           </button>
 
-          {currentUser?.role !== "biro_01" && (
+          {currentUser?.role !== "biro_01" && currentUser?.role !== "delegate" && (
             <button
               type="button"
               onClick={onNavigateToUpload}
@@ -582,7 +582,7 @@ export const DocumentList: React.FC<DocumentListProps> = ({
                                 <span>Lihat Detail</span>
                               </button>
 
-                              {currentUser?.role !== "biro_01" &&
+                              {currentUser?.role !== "biro_01" && currentUser?.role !== "delegate" &&
                                 (doc.status === "draft" || doc.status === "dikembalikan" || doc.status === "ditolak") &&
                                 onOpenEdit && (
                                   <button
@@ -602,7 +602,7 @@ export const DocumentList: React.FC<DocumentListProps> = ({
                                   </button>
                                 )}
 
-                              {currentUser?.role === "biro_01" && doc.status === "review" && (
+                              {(currentUser?.role === "biro_01" || currentUser?.role === "delegate") && doc.status === "review" && (
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -616,7 +616,7 @@ export const DocumentList: React.FC<DocumentListProps> = ({
                                 </button>
                               )}
 
-                              {currentUser?.role !== "biro_01" &&
+                              {currentUser?.role !== "biro_01" && currentUser?.role !== "delegate" &&
                                 (doc.status === "draft" || doc.status === "dikembalikan" || doc.status === "ditolak") && (
                                   <button
                                     type="button"

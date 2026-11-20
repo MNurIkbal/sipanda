@@ -2,6 +2,11 @@ const documentRepository = require('../repositories/document.repository');
 const userRepository = require('../repositories/user.repository');
 const auditService = require('./audit.service');
 const { getLegendForStatus } = require('../utils/status.util');
+const { applyWatermarkToFile } = require('../utils/watermark.util');
+const AdmZip = require('adm-zip');
+const path = require('path');
+const fs = require('fs');
+const config = require('../config/app.config');
 
 class DocumentService {
   async getAllDocuments(filters) {
@@ -53,6 +58,14 @@ class DocumentService {
       }
     } catch (e) {
       attachmentMeta = [];
+    }
+
+    // Watermark semua berkas yang baru diupload
+    const uploaderName = user_name || ppk_name || 'Petugas';
+    for (const file of files) {
+      if (file.path) {
+        await applyWatermarkToFile(file.path, uploaderName);
+      }
     }
 
     const attachments = files.map((file, idx) => {
@@ -115,8 +128,8 @@ class DocumentService {
     const doc = await documentRepository.findById(id);
     if (!doc) throw new Error('Dokumen tidak ditemukan!');
 
-    // Validasi Passphrase Biro 01 jika disediakan id verifikator atau dicari dari akun biro_01
-    if (verifier_id || verifier_role === 'biro_01') {
+    // Validasi Passphrase Biro 01 / Delegate jika disediakan id verifikator atau dicari dari akun biro_01 / delegate
+    if (verifier_id || verifier_role === 'biro_01' || verifier_role === 'delegate') {
       let verifierUser = null;
       if (verifier_id) {
         verifierUser = await userRepository.findById(verifier_id);
@@ -124,9 +137,19 @@ class DocumentService {
       if (!verifierUser && verifier_name) {
         verifierUser = await userRepository.findByEmail(verifier_name);
       }
-      const validPassphrase = verifierUser?.passphrase || '123456';
+
+      // Jika role adalah delegate dan punya delegate_for_user_id, gunakan passphrase akun Biro 01 yang didelegasikan atau passphrase akun sendiri
+      let targetPassphraseUser = verifierUser;
+      if (verifierUser && verifierUser.role === 'delegate' && verifierUser.delegate_for_user_id) {
+        const delegateOwner = await userRepository.findById(verifierUser.delegate_for_user_id);
+        if (delegateOwner && delegateOwner.passphrase) {
+          targetPassphraseUser = delegateOwner;
+        }
+      }
+
+      const validPassphrase = targetPassphraseUser?.passphrase || verifierUser?.passphrase || '123456';
       if (!passphrase || String(passphrase).trim() !== String(validPassphrase).trim()) {
-        throw new Error('Passphrase Biro 01 yang dimasukkan tidak valid atau salah!');
+        throw new Error('Passphrase Verifikator yang dimasukkan tidak valid atau salah!');
       }
     }
 
@@ -218,6 +241,14 @@ class DocumentService {
       }
     } catch (e) {
       attachmentMeta = [];
+    }
+
+    // Watermark semua berkas baru hasil revisi
+    const uploaderName = user_name || 'Petugas';
+    for (const file of files) {
+      if (file.path) {
+        await applyWatermarkToFile(file.path, uploaderName);
+      }
     }
 
     const newAttachments = files.map((file, idx) => {
@@ -514,7 +545,15 @@ class DocumentService {
         }
       } catch (e) {}
 
-      const newAttachments = files.map((file, idx) => {
+      // Watermark semua berkas baru hasil revisi
+    const uploaderName = user_name || 'Petugas';
+    for (const file of files) {
+      if (file.path) {
+        await applyWatermarkToFile(file.path, uploaderName);
+      }
+    }
+
+    const newAttachments = files.map((file, idx) => {
         const meta = metaList[idx] || {};
         const paramsObj = meta.params || meta.metadata || {};
         return {
@@ -589,6 +628,50 @@ class DocumentService {
 
     const deleted = await documentRepository.delete(id);
     return deleted;
+  }
+
+  async generateDocumentZip(id) {
+    const doc = await documentRepository.findById(id);
+    if (!doc) throw new Error('Dokumen tidak ditemukan!');
+
+    const zip = new AdmZip();
+    const safeNomorSurat = (doc.nomor_surat || `DOC_${doc.id}`).replace(/[/\\?%*:|"<>]/g, '_');
+    const zipFilename = `Dokumen_${safeNomorSurat}.zip`;
+
+    const attachments = doc.attachments || [];
+    let fileCount = 0;
+
+    for (let i = 0; i < attachments.length; i++) {
+      const att = attachments[i];
+      if (!att.file_path) continue;
+
+      // Hapus leading /uploads atau uploads dari file_path
+      const relativePath = att.file_path.replace(/^\/?uploads\/?/, '');
+      const fullPath = path.join(__dirname, '..', config.uploadDir || 'uploads', relativePath);
+
+      if (fs.existsSync(fullPath)) {
+        // Tentukan nama file yang informatif di dalam zip
+        const prefix = att.document_type ? `${att.document_type.replace(/[/\\?%*:|"<>]/g, '_')}_` : '';
+        const originalName = att.file_name || path.basename(fullPath);
+        const entryName = `${i + 1}_${prefix}${originalName}`.replace(/\s+/g, '_');
+
+        zip.addLocalFile(fullPath, '', entryName);
+        fileCount++;
+      }
+    }
+
+    if (fileCount === 0) {
+      // Jika belum ada file fisik yang tersimpan di disk, tambahkan file info text
+      const infoText = `Dokumen: ${doc.nomor_surat}\nPerihal: ${doc.perihal || doc.nama_kegiatan || '-'}\nPPK: ${doc.ppk_name || '-'}\nStatus: ${doc.legend_status || doc.status}\n\nCatatan: Tidak ada berkas fisik lampiran yang tersedia untuk dokumen ini.`;
+      zip.addFile('informasi_dokumen.txt', Buffer.from(infoText, 'utf8'));
+    }
+
+    const zipBuffer = zip.toBuffer();
+    return {
+      filename: zipFilename,
+      buffer: zipBuffer,
+      fileCount,
+    };
   }
 }
 

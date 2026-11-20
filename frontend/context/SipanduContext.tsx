@@ -231,9 +231,9 @@ export const SipanduProvider: React.FC<{ children: ReactNode }> = ({ children })
 
       const roleNotifList: AppNotification[] = [];
 
-      // A. Jika yang login adalah BIRO 01:
+      // A. Jika yang login adalah BIRO 01 atau DELEGATE:
       // Hanya tampilkan dokumen yang baru dikirim PPK (menunggu_verifikasi) atau dikirim ulang revisi (menunggu_verifikasi_ulang)
-      if (currentUser.role === "biro_01") {
+      if (currentUser.role === "biro_01" || currentUser.role === "delegate") {
         if (auditLogs && auditLogs.length > 0) {
           auditLogs.forEach((log) => {
             const action = (log.action || "").toUpperCase();
@@ -500,9 +500,9 @@ export const SipanduProvider: React.FC<{ children: ReactNode }> = ({ children })
     setSelectedDoc(doc);
     setShowDetailModal(true);
 
-    // Jika yang membuka adalah Biro 01 dan statusnya masih 'submit_dokumen', 'menunggu_verifikasi', atau 'menunggu_verifikasi_ulang', otomatis update ke 'review'
+    // Jika yang membuka adalah Biro 01 / Delegate dan statusnya masih 'submit_dokumen', 'menunggu_verifikasi', atau 'menunggu_verifikasi_ulang', otomatis update ke 'review'
     if (
-      currentUser?.role === "biro_01" &&
+      (currentUser?.role === "biro_01" || currentUser?.role === "delegate") &&
       (doc.status === "submit_dokumen" || doc.status === "menunggu_verifikasi" || doc.status === "menunggu_verifikasi_ulang")
     ) {
       // Optimistic update status ke 'review' langsung di state
@@ -633,7 +633,7 @@ export const SipanduProvider: React.FC<{ children: ReactNode }> = ({ children })
         // Update state documents secara instan tanpa harus menunggu fetchAllData atau reload
         setDocuments((prev) => {
           const mapped = prev.map((d) => (d.id === selectedDoc.id ? { ...d, ...updatedDoc } : d));
-          if (currentUser?.role === "biro_01" && action === "reject") {
+          if ((currentUser?.role === "biro_01" || currentUser?.role === "delegate") && action === "reject") {
             return mapped.filter((d) => d.id !== selectedDoc.id);
           }
           return mapped;
@@ -748,7 +748,7 @@ export const SipanduProvider: React.FC<{ children: ReactNode }> = ({ children })
   // Hitung notifikasi unread sesuai role pengguna aktif
   const filteredNotifications = notifications.filter((notif) => {
     if (!currentUser) return false;
-    if (currentUser.role === "biro_01") {
+    if (currentUser.role === "biro_01" || currentUser.role === "delegate") {
       return notif.target_role === "biro_01" || notif.target_role === "all";
     }
     if (currentUser.role === "ppk") {

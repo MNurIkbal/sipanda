@@ -3,23 +3,24 @@ const db = require('../config/db');
 
 class UserRepository {
   async findAll({ search, role, page, limit } = {}) {
-    let baseQuery = `FROM users WHERE 1=1`;
+    let baseQuery = `FROM users u LEFT JOIN users bg ON u.delegate_for_user_id = bg.id WHERE 1=1`;
     const params = [];
 
     if (search) {
       params.push(`%${search.toLowerCase()}%`);
       baseQuery += ` AND (
-        LOWER(COALESCE(email, '')) LIKE $${params.length} OR
-        LOWER(full_name) LIKE $${params.length} OR
-        LOWER(COALESCE(nip, '')) LIKE $${params.length} OR
-        LOWER(COALESCE(unit_kerja, '')) LIKE $${params.length} OR
-        LOWER(COALESCE(phone, '')) LIKE $${params.length}
+        LOWER(COALESCE(u.email, '')) LIKE $${params.length} OR
+        LOWER(u.full_name) LIKE $${params.length} OR
+        LOWER(COALESCE(u.nip, '')) LIKE $${params.length} OR
+        LOWER(COALESCE(u.unit_kerja, '')) LIKE $${params.length} OR
+        LOWER(COALESCE(u.phone, '')) LIKE $${params.length} OR
+        LOWER(COALESCE(bg.full_name, '')) LIKE $${params.length}
       )`;
     }
 
     if (role && role !== 'ALL') {
       params.push(role);
-      baseQuery += ` AND role = $${params.length}`;
+      baseQuery += ` AND u.role = $${params.length}`;
     }
 
     // Hitung total data
@@ -27,7 +28,7 @@ class UserRepository {
     const total = parseInt(countRes.rows[0].total, 10);
 
     // Query data dengan paginasi
-    let dataQuery = `SELECT * ${baseQuery} ORDER BY id ASC`;
+    let dataQuery = `SELECT u.*, bg.full_name as delegate_for_name ${baseQuery} ORDER BY u.id ASC`;
 
     if (limit && page) {
       const pageNum = parseInt(page, 10) || 1;
@@ -57,23 +58,53 @@ class UserRepository {
     if (!identifier) return null;
     const clean = identifier.trim().toLowerCase();
     const res = await db.query(
-      'SELECT * FROM users WHERE LOWER(email) = $1 OR LOWER(full_name) = $1',
+      `SELECT u.*, bg.full_name as delegate_for_name 
+       FROM users u 
+       LEFT JOIN users bg ON u.delegate_for_user_id = bg.id 
+       WHERE LOWER(u.email) = $1 OR LOWER(u.full_name) = $1`,
       [clean]
     );
     if (res.rows.length === 0) return null;
     return new User(res.rows[0]);
   }
 
+  async findByName(name) {
+    if (!name) return null;
+    const clean = name.trim().toLowerCase();
+    const res = await db.query(
+      `SELECT * FROM users WHERE LOWER(TRIM(full_name)) = $1`,
+      [clean]
+    );
+    if (res.rows.length === 0) return null;
+    return new User(res.rows[0]);
+  }
+
+  async findDelegateByBiro01Id(biro01Id) {
+    if (!biro01Id) return null;
+    const res = await db.query(
+      `SELECT * FROM users WHERE delegate_for_user_id = $1`,
+      [parseInt(biro01Id, 10)]
+    );
+    if (res.rows.length === 0) return null;
+    return new User(res.rows[0]);
+  }
+
   async findById(id) {
-    const res = await db.query('SELECT * FROM users WHERE id = $1', [id]);
+    const res = await db.query(
+      `SELECT u.*, bg.full_name as delegate_for_name 
+       FROM users u 
+       LEFT JOIN users bg ON u.delegate_for_user_id = bg.id 
+       WHERE u.id = $1`,
+      [id]
+    );
     if (res.rows.length === 0) return null;
     return new User(res.rows[0]);
   }
 
   async create(userData) {
     const res = await db.query(
-      `INSERT INTO users (email, password_hash, full_name, nip, role, unit_kerja, phone)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
+      `INSERT INTO users (email, password_hash, full_name, nip, role, unit_kerja, phone, delegate_for_user_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        RETURNING *`,
       [
         userData.email.trim().toLowerCase(),
@@ -83,6 +114,7 @@ class UserRepository {
         userData.role || 'ppk',
         userData.unit_kerja ? userData.unit_kerja.trim() : null,
         userData.phone ? userData.phone.trim() : null,
+        userData.delegate_for_user_id ? parseInt(userData.delegate_for_user_id, 10) : null,
       ]
     );
     return new User(res.rows[0]);
@@ -98,12 +130,15 @@ class UserRepository {
     const role = userData.role || existing.role;
     const unitKerja = userData.unit_kerja !== undefined ? (userData.unit_kerja ? userData.unit_kerja.trim() : null) : existing.unit_kerja;
     const phone = userData.phone !== undefined ? (userData.phone ? userData.phone.trim() : null) : existing.phone;
+    const delegateForId = userData.delegate_for_user_id !== undefined 
+      ? (userData.delegate_for_user_id ? parseInt(userData.delegate_for_user_id, 10) : null)
+      : existing.delegate_for_user_id;
 
     let query = `
       UPDATE users 
-      SET email = $1, full_name = $2, nip = $3, role = $4, unit_kerja = $5, phone = $6, updated_at = NOW()
+      SET email = $1, full_name = $2, nip = $3, role = $4, unit_kerja = $5, phone = $6, delegate_for_user_id = $7, updated_at = NOW()
     `;
-    const params = [email, fullName, nip, role, unitKerja, phone];
+    const params = [email, fullName, nip, role, unitKerja, phone, delegateForId];
 
     if (userData.password_hash) {
       params.push(userData.password_hash);
