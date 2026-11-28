@@ -103,6 +103,7 @@ export const sipanduApi = {
     page?: number;
     limit?: number;
     user_role?: string;
+    ppk_id?: number;
   }) => {
     const query = new URLSearchParams();
     if (params?.status && params.status !== "ALL") query.append("status", params.status);
@@ -317,7 +318,7 @@ export const sipanduApi = {
     const res = await fetch(`${API_BASE}/master/jenis-pembayaran${queryString}`);
     return res.json();
   },
-  createMasterJenisPembayaran: async (data: { nama: string; keterangan?: string; is_active?: boolean }) => {
+  createMasterJenisPembayaran: async (data: { nama: string; kategori?: string; keterangan?: string; is_active?: boolean }) => {
     const res = await fetch(`${API_BASE}/master/jenis-pembayaran`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -325,7 +326,7 @@ export const sipanduApi = {
     });
     return res.json();
   },
-  updateMasterJenisPembayaran: async (id: number, data: { nama?: string; keterangan?: string; is_active?: boolean }) => {
+  updateMasterJenisPembayaran: async (id: number, data: { nama?: string; kategori?: string; keterangan?: string; is_active?: boolean }) => {
     const res = await fetch(`${API_BASE}/master/jenis-pembayaran/${id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },

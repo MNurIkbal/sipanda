@@ -135,6 +135,7 @@ export const DocumentList: React.FC<DocumentListProps> = ({
         page,
         limit,
         user_role: currentUser?.role,
+        ppk_id: currentUser?.role === "ppk" ? currentUser?.id : undefined,
       });
 
       if (res.success && res.data) {

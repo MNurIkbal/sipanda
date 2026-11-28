@@ -102,14 +102,16 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
   const [jenisDokumenOptions, setJenisDokumenOptions] = useState<string[]>(defaultJenisDokumenOptions);
   const [unitKerjaOptions, setUnitKerjaOptions] = useState<string[]>(defaultUnitKerjaOptions);
 
-  // State Master Data Jenis Tagihan & Kategori
-  const [rawJenisTagihanList, setRawJenisTagihanList] = useState<any[]>([]);
+  // State Master Data Jenis Dokumen, Kategori, & Jenis Pembayaran
+  const [rawKategoriList, setRawKategoriList] = useState<any[]>([]);
+  const [rawJenisPembayaranList, setRawJenisPembayaranList] = useState<any[]>([]);
   const [jenisTagihan, setJenisTagihan] = useState<string>(
     (initialData as any)?.jenis_tagihan || ""
   );
 
-  // Opsi Kategori yang aktif & disaring sesuai jenis tagihan yang dipilih
+  // Opsi Kategori & Jenis Pembayaran yang aktif & disaring sesuai relasi
   const [availableKategoriOptions, setAvailableKategoriOptions] = useState<string[]>([]);
+  const [availableJenisPembayaranOptions, setAvailableJenisPembayaranOptions] = useState<string[]>([]);
 
   useEffect(() => {
     // Ambil data master unit
@@ -120,27 +122,27 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
       }
     }).catch(() => { });
 
-    // Ambil data master jenis pembayaran (sebelumnya jenis_dokumen)
-    sipanduApi.getMasterJenisPembayaran().then((res) => {
+    // Ambil data master jenis dokumen
+    sipanduApi.getMasterJenisDokumen().then((res) => {
       if (res.success && res.data && res.data.length > 0) {
         const activeDocs = res.data.filter((item: any) => item.is_active !== false);
         setJenisDokumenOptions(activeDocs.map((item: any) => item.nama));
       }
-    }).catch(() => {
-      // Fallback jika belum termigrasi
-      sipanduApi.getMasterJenisDokumen().then((res) => {
-        if (res.success && res.data && res.data.length > 0) {
-          const activeDocs = res.data.filter((item: any) => item.is_active !== false);
-          setJenisDokumenOptions(activeDocs.map((item: any) => item.nama));
-        }
-      }).catch(() => { });
-    });
+    }).catch(() => { });
 
-    // Ambil master jenis tagihan
-    sipanduApi.getMasterJenisTagihan().then((res) => {
+    // Ambil master kategori
+    sipanduApi.getMasterKategori().then((res) => {
       if (res.success && res.data && res.data.length > 0) {
-        const activeTagihan = res.data.filter((item: any) => item.is_active !== false);
-        setRawJenisTagihanList(activeTagihan);
+        const activeKategori = res.data.filter((item: any) => item.is_active !== false);
+        setRawKategoriList(activeKategori);
+      }
+    }).catch(() => { });
+
+    // Ambil master jenis pembayaran
+    sipanduApi.getMasterJenisPembayaran().then((res) => {
+      if (res.success && res.data && res.data.length > 0) {
+        const activePembayaran = res.data.filter((item: any) => item.is_active !== false);
+        setRawJenisPembayaranList(activePembayaran);
       }
     }).catch(() => { });
   }, []);
@@ -160,40 +162,63 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
     (initialData as any)?.kategori_pengadaan || initialData?.kategori || ""
   );
 
-  // Efek ketika jenis tagihan berubah:
-  // Kategori aktif disaring dari data master jenis tagihan yang dipilih
+  // Efek ketika jenis dokumen berubah:
+  // Kategori aktif disaring dari data master kategori yang berelasi ke jenis dokumen yang dipilih
   useEffect(() => {
-    if (!jenisTagihan) {
+    if (!jenisDokumen) {
       setAvailableKategoriOptions([]);
       return;
     }
 
-    const matchedTagihan = rawJenisTagihanList.find(
-      (item) => item.nama?.toLowerCase().trim() === jenisTagihan.toLowerCase().trim()
-    );
+    const docLower = jenisDokumen.toLowerCase().trim();
+    const matchedKategori = rawKategoriList
+      .filter((item) => {
+        if (!item.jenis_dokumen) return false;
+        const docs = item.jenis_dokumen.split(",").map((d: string) => d.trim().toLowerCase());
+        return docs.includes(docLower);
+      })
+      .map((item) => item.nama);
 
-    if (matchedTagihan && matchedTagihan.kategori) {
-      // Split jika multi kategori tersimpan koma (misal: "Harwat, Pengadaan Barang / Jasa")
-      const parts = matchedTagihan.kategori
-        .split(",")
-        .map((k: string) => k.trim())
-        .filter(Boolean);
+    setAvailableKategoriOptions(matchedKategori);
 
-      setAvailableKategoriOptions(parts);
-
-      // Jika kategori yang sedang terpilih tidak ada di list parts, sesuaikan
-      if (parts.length === 1) {
-        setKategoriPengadaan(parts[0]);
-        if (formErrors.kategori_pengadaan) {
-          setFormErrors((prev) => ({ ...prev, kategori_pengadaan: undefined }));
-        }
-      } else if (!parts.includes(kategoriPengadaan)) {
-        setKategoriPengadaan("");
+    if (matchedKategori.length === 1) {
+      setKategoriPengadaan(matchedKategori[0]);
+      if (formErrors.kategori_pengadaan) {
+        setFormErrors((prev) => ({ ...prev, kategori_pengadaan: undefined }));
       }
-    } else {
-      setAvailableKategoriOptions([]);
+    } else if (!matchedKategori.includes(kategoriPengadaan)) {
+      setKategoriPengadaan("");
     }
-  }, [jenisTagihan, rawJenisTagihanList]);
+  }, [jenisDokumen, rawKategoriList]);
+
+  // Efek ketika kategori berubah:
+  // Jenis Pembayaran aktif disaring dari data master jenis pembayaran yang berelasi ke kategori yang dipilih
+  useEffect(() => {
+    if (!kategoriPengadaan) {
+      setAvailableJenisPembayaranOptions([]);
+      return;
+    }
+
+    const katLower = kategoriPengadaan.toLowerCase().trim();
+    const matchedPembayaran = rawJenisPembayaranList
+      .filter((item) => {
+        if (!item.kategori) return false;
+        const kats = item.kategori.split(",").map((k: string) => k.trim().toLowerCase());
+        return kats.includes(katLower);
+      })
+      .map((item) => item.nama);
+
+    setAvailableJenisPembayaranOptions(matchedPembayaran);
+
+    if (matchedPembayaran.length === 1) {
+      setJenisTagihan(matchedPembayaran[0]);
+      if (formErrors.jenis_tagihan) {
+        setFormErrors((prev) => ({ ...prev, jenis_tagihan: undefined }));
+      }
+    } else if (!matchedPembayaran.includes(jenisTagihan)) {
+      setJenisTagihan("");
+    }
+  }, [kategoriPengadaan, rawJenisPembayaranList]);
   const [tanggalDokumen, setTanggalDokumen] = useState(
     initialData?.tanggal_dokumen
       ? new Date(initialData.tanggal_dokumen).toISOString().split("T")[0]
@@ -1091,12 +1116,12 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
             )}
           </div>
 
-          {/* Jenis Pembayaran: SelectSearch */}
+          {/* Jenis Dokumen: SelectSearch (Wajib dipilih lebih dahulu) */}
           <SelectSearch
-            label="Jenis Pembayaran"
+            label="Jenis Dokumen"
             required
-            placeholder="Pilih atau cari jenis pembayaran..."
-            searchPlaceholder="Ketik jenis pembayaran..."
+            placeholder="Pilih atau cari jenis dokumen..."
+            searchPlaceholder="Ketik jenis dokumen..."
             value={jenisDokumen}
             onChange={(val) => {
               setJenisDokumen(val);
@@ -1111,35 +1136,15 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
             error={formErrors.jenis_dokumen}
           />
 
-          {/* Jenis Tagihan: Searchable Select (Wajib dipilih lebih dahulu) */}
-          <SelectSearch
-            label="Jenis Tagihan"
-            required
-            placeholder="Pilih atau cari jenis tagihan..."
-            searchPlaceholder="Ketik nama jenis tagihan..."
-            value={jenisTagihan}
-            onChange={(val) => {
-              setJenisTagihan(val);
-              if (formErrors.jenis_tagihan) {
-                setFormErrors((prev) => ({ ...prev, jenis_tagihan: undefined }));
-              }
-            }}
-            options={rawJenisTagihanList.map((item) => ({
-              label: item.nama,
-              value: item.nama,
-            }))}
-            error={formErrors.jenis_tagihan}
-          />
-
-          {/* Kategori: Terkunci/Disabled jika Jenis Tagihan belum dipilih */}
+          {/* Kategori: Terkunci/Disabled jika Jenis Dokumen belum dipilih */}
           <SelectSearch
             label="Kategori"
             required
-            disabled={!jenisTagihan}
+            disabled={!jenisDokumen}
             placeholder={
-              !jenisTagihan
-                ? "Pilih jenis tagihan dahulu..."
-                : "Pilih kategori..."
+              !jenisDokumen
+                ? "Pilih jenis dokumen dahulu..."
+                : "Pilih atau cari kategori..."
             }
             searchPlaceholder="Ketik nama kategori..."
             value={kategoriPengadaan}
@@ -1155,9 +1160,39 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
             }))}
             error={formErrors.kategori_pengadaan}
             emptyMessage={
-              !jenisTagihan
-                ? "Silakan pilih jenis tagihan terlebih dahulu"
-                : "Tidak ada kategori untuk jenis tagihan ini"
+              !jenisDokumen
+                ? "Silakan pilih jenis dokumen terlebih dahulu"
+                : "Tidak ada kategori untuk jenis dokumen ini"
+            }
+          />
+
+          {/* Jenis Pembayaran: Terkunci/Disabled jika Kategori belum dipilih */}
+          <SelectSearch
+            label="Jenis Pembayaran"
+            required
+            disabled={!kategoriPengadaan}
+            placeholder={
+              !kategoriPengadaan
+                ? "Pilih kategori dahulu..."
+                : "Pilih atau cari jenis pembayaran..."
+            }
+            searchPlaceholder="Ketik nama jenis pembayaran..."
+            value={jenisTagihan}
+            onChange={(val) => {
+              setJenisTagihan(val);
+              if (formErrors.jenis_tagihan) {
+                setFormErrors((prev) => ({ ...prev, jenis_tagihan: undefined }));
+              }
+            }}
+            options={availableJenisPembayaranOptions.map((opt) => ({
+              label: opt,
+              value: opt,
+            }))}
+            error={formErrors.jenis_tagihan}
+            emptyMessage={
+              !kategoriPengadaan
+                ? "Silakan pilih kategori terlebih dahulu"
+                : "Tidak ada jenis pembayaran untuk kategori ini"
             }
           />
         </div>

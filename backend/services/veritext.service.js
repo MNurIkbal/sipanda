@@ -564,7 +564,7 @@ class VeriTextService {
           Authorization: `Bearer ${this.token}`,
         },
         body: formData,
-        signal: AbortSignal.timeout(12000),
+        signal: AbortSignal.timeout(60000),
       });
 
       if (response.ok) {
@@ -572,9 +572,10 @@ class VeriTextService {
         if (json.success && json.extraction) {
           let rawText = json.extraction.extracted_text || json.extraction.raw_markdown || '';
 
-          // Jika API Veritext hanya mengembalikan link gambar scanned tanpa teks OCR
-          // atau teksnya kosong / kurang dari 30 karakter, lakukan OCR cadangan dengan Sharp + Tesseract
-          const isScannedImageOnly = !rawText.trim() || /^!\[Extracted Image\]/i.test(rawText.trim());
+          // Jika API Veritext hanya mengembalikan link gambar scanned atau hanya komentar <!-- PAGE 1 --> tanpa teks OCR
+          const strippedText = rawText.replace(/<!--[\s\S]*?-->/g, '').trim();
+          const isScannedImageOnly = !strippedText || strippedText.length < 20 || /^!\[Extracted Image\]/i.test(strippedText);
+
           if (isScannedImageOnly && (/\.(jpe?g|png|webp|bmp|tiff)$/i.test(originalFilename) || mimeType.startsWith('image/'))) {
             try {
               if (sharp && Tesseract) {
@@ -590,6 +591,38 @@ class VeriTextService {
               }
             } catch (tessErr) {
               console.warn('Local OCR enhancement warning:', tessErr.message);
+            }
+          } else if (isScannedImageOnly && (/\.pdf$/i.test(originalFilename) || mimeType === 'application/pdf')) {
+            try {
+              const { PDFDocument, PDFName, PDFRawStream } = require('pdf-lib');
+              if (Tesseract) {
+                const pdfDoc = await PDFDocument.load(fileBuffer, { ignoreEncryption: true });
+                const ocrTexts = [];
+                let imgCount = 0;
+                for (const [, obj] of pdfDoc.context.enumerateIndirectObjects()) {
+                  if (imgCount >= 3) break;
+                  if (obj instanceof PDFRawStream) {
+                    const subtype = obj.dict.get(PDFName.of('Subtype'));
+                    const filter = obj.dict.get(PDFName.of('Filter'));
+                    if (subtype === PDFName.of('Image') && filter === PDFName.of('DCTDecode')) {
+                      imgCount++;
+                      let imgBuf = Buffer.from(obj.contents);
+                      if (sharp) {
+                        imgBuf = await sharp(imgBuf).resize({ width: 2200 }).grayscale().toBuffer();
+                      }
+                      const ocrResult = await Tesseract.recognize(imgBuf, 'ind+eng');
+                      if (ocrResult?.data?.text && ocrResult.data.text.trim().length > 20) {
+                        ocrTexts.push(ocrResult.data.text.trim());
+                      }
+                    }
+                  }
+                }
+                if (ocrTexts.length > 0) {
+                  rawText = ocrTexts.join('\n\n');
+                }
+              }
+            } catch (pdfOcrErr) {
+              console.warn('Local PDF OCR fallback warning:', pdfOcrErr.message);
             }
           }
 

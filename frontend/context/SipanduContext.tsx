@@ -168,7 +168,10 @@ export const SipanduProvider: React.FC<{ children: ReactNode }> = ({ children })
     try {
       setLoading(true);
       const [resDocs, resStats, resAudit, resUsers] = await Promise.all([
-        sipanduApi.getDocuments({ user_role: currentUser?.role }),
+        sipanduApi.getDocuments({
+          user_role: currentUser?.role,
+          ppk_id: currentUser?.role === "ppk" ? currentUser?.id : undefined,
+        }),
         sipanduApi.getStats(),
         sipanduApi.getAuditTrail(),
         sipanduApi.getUsers(),

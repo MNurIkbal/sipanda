@@ -203,23 +203,27 @@ class MasterRepository {
     return res.rows[0] || null;
   }
 
-  async createJenisPembayaran({ nama, keterangan, is_active = true }) {
+  async createJenisPembayaran({ nama, kategori, keterangan, is_active = true }) {
     const res = await db.query(
-      `INSERT INTO master_jenis_pembayaran (nama, keterangan, is_active, updated_at) 
-       VALUES ($1, $2, $3, NOW()) 
+      `INSERT INTO master_jenis_pembayaran (nama, kategori, keterangan, is_active, updated_at) 
+       VALUES ($1, $2, $3, $4, NOW()) 
        RETURNING *`,
-      [nama.trim(), keterangan ? keterangan.trim() : null, is_active !== false]
+      [nama.trim(), kategori ? kategori.trim() : null, keterangan ? keterangan.trim() : null, is_active !== false]
     );
     return res.rows[0];
   }
 
-  async updateJenisPembayaran(id, { nama, keterangan, is_active }) {
+  async updateJenisPembayaran(id, { nama, kategori, keterangan, is_active }) {
     let query = 'UPDATE master_jenis_pembayaran SET updated_at = NOW()';
     const params = [];
 
     if (nama !== undefined) {
       params.push(nama.trim());
       query += `, nama = $${params.length}`;
+    }
+    if (kategori !== undefined) {
+      params.push(kategori ? kategori.trim() : null);
+      query += `, kategori = $${params.length}`;
     }
     if (keterangan !== undefined) {
       params.push(keterangan ? keterangan.trim() : null);

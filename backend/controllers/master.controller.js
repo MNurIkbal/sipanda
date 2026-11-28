@@ -99,8 +99,8 @@ class MasterController {
 
   async createJenisPembayaran(req, res) {
     try {
-      const { nama, keterangan, is_active } = req.body;
-      const newPayment = await masterService.createJenisPembayaran({ nama, keterangan, is_active });
+      const { nama, kategori, keterangan, is_active } = req.body;
+      const newPayment = await masterService.createJenisPembayaran({ nama, kategori, keterangan, is_active });
       return successResponse(res, 'Jenis pembayaran berhasil ditambahkan.', newPayment, 201);
     } catch (err) {
       return errorResponse(res, err.message, 400);
@@ -110,8 +110,8 @@ class MasterController {
   async updateJenisPembayaran(req, res) {
     try {
       const { id } = req.params;
-      const { nama, keterangan, is_active } = req.body;
-      const updated = await masterService.updateJenisPembayaran(parseInt(id, 10), { nama, keterangan, is_active });
+      const { nama, kategori, keterangan, is_active } = req.body;
+      const updated = await masterService.updateJenisPembayaran(parseInt(id, 10), { nama, kategori, keterangan, is_active });
       return successResponse(res, 'Jenis pembayaran berhasil diperbarui.', updated);
     } catch (err) {
       return errorResponse(res, err.message, 400);

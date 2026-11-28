@@ -1,0 +1,17 @@
+- notifikasi untuk setiap aktifitas daftar dokumen 
+- setiap PPK daftar dokumen berbeda 
+    contoh ppk A mengupload daftar dokumen A maka ppk B tidak bisa melihatnya(itu dokumennya private)
+- assign Validator(biro 01) dari daftar dokumen berbeda-beda.
+    contoh ppk A mengirimkan dokumen ke validator A
+           ppk B mengirimkan dokumen ke validator B
+-download ALL pake zip nanti isinya semua dokumen nya 
+-watermark di semua dokumen di bagian pojok kanan Nama | waktu 
+    contoh admin | 8 Juni 2026 19:10
+- preview all dokumen yang di upload ppk.jadi ada fitur semua preview dokumen yang sudah di upload berupa pdf
+- upload dokumen berupa hasil scane dan file pdf
+- ppk bisa mengupload secara dinamis artinya kalau 38 dokumen.
+    contoh ppk baru upload dokumen 5 terus di kirim ke biro 01 jika biro 01 acc maka dokumen tadi gk boleh di edit tapi jika di tolak masih boleh di edit.
+    itu pun biro 01 boleh pilih dokumen yang di tolak
+
+- delegate di buat oleh admin
+    PPK dan biro 01 bisa melakukan menunjuk delegate

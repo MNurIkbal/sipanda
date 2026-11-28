@@ -2,9 +2,15 @@ const PaymentDocument = require('../models/document.model');
 const db = require('../config/db');
 
 class DocumentRepository {
-  async findAll({ status, search, unit_kerja, jenis_dokumen, start_date, end_date, page, limit, user_role } = {}) {
+  async findAll({ status, search, unit_kerja, jenis_dokumen, start_date, end_date, page, limit, user_role, ppk_id } = {}) {
     let baseWhere = `WHERE 1=1`;
     const params = [];
+
+    // Filter khusus PPK: setiap PPK hanya bisa melihat dokumen miliknya sendiri (private)
+    if (user_role === 'ppk' && ppk_id) {
+      params.push(parseInt(ppk_id, 10));
+      baseWhere += ` AND d.ppk_id = $${params.length}`;
+    }
 
     // Filter khusus Biro 01 & Delegate:
     // Biro 01 & Delegate TIDAK BOLEH melihat dokumen yang masih berstatus 'draft'

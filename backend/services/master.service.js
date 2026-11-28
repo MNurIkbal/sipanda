@@ -189,6 +189,7 @@ class MasterService {
 
     return await masterRepository.createJenisPembayaran({
       nama: cleanName,
+      kategori: data.kategori,
       keterangan: data.keterangan,
       is_active: data.is_active !== undefined ? Boolean(data.is_active) : true,
     });
@@ -212,6 +213,7 @@ class MasterService {
 
     return await masterRepository.updateJenisPembayaran(id, {
       nama: data.nama !== undefined ? cleanName : undefined,
+      kategori: data.kategori,
       keterangan: data.keterangan,
       is_active: data.is_active !== undefined ? Boolean(data.is_active) : undefined,
     });

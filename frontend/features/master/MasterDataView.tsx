@@ -38,7 +38,7 @@ import { AlertDialog } from "@/components/ui/AlertDialog";
 import { MultiSelectSearch } from "@/components/ui/MultiSelectSearch";
 import { useSipandu } from "@/context/SipanduContext";
 
-type MasterTab = "units" | "jenis_pembayaran" | "jenis_dokumen" | "jenis_tagihan" | "kategori";
+type MasterTab = "units" | "jenis_dokumen" | "kategori" | "jenis_pembayaran";
 
 export interface MasterDataViewProps {
   onShowToast?: (
@@ -72,7 +72,6 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ onShowToast }) =
     const tabParam = searchParams.get("tab");
     if (tabParam === "jenis_pembayaran") return "jenis_pembayaran";
     if (tabParam === "jenis_dokumen") return "jenis_dokumen";
-    if (tabParam === "jenis_tagihan") return "jenis_tagihan";
     if (tabParam === "kategori") return "kategori";
     return "units";
   }, [searchParams]);
@@ -85,8 +84,6 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ onShowToast }) =
       setActiveTab("jenis_pembayaran");
     } else if (tabParam === "jenis_dokumen") {
       setActiveTab("jenis_dokumen");
-    } else if (tabParam === "jenis_tagihan") {
-      setActiveTab("jenis_tagihan");
     } else if (tabParam === "kategori") {
       setActiveTab("kategori");
     } else if (tabParam === "units") {
@@ -206,11 +203,6 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ onShowToast }) =
         const res = await sipanduApi.getMasterJenisDokumen({ search });
         if (res.success && res.data) {
           setJenisDokumen(res.data);
-        }
-      } else if (activeTab === "jenis_tagihan") {
-        const res = await sipanduApi.getMasterJenisTagihan({ search });
-        if (res.success && res.data) {
-          setJenisTagihan(res.data);
         }
       } else if (activeTab === "kategori") {
         const res = await sipanduApi.getMasterKategori({ search });
@@ -406,11 +398,6 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ onShowToast }) =
       } else if (activeTab === "jenis_dokumen") {
         await sipanduApi.updateMasterJenisDokumen(item.id, { is_active: newStatus });
         fetchJenisDokumenOptions();
-      } else if (activeTab === "jenis_tagihan") {
-        await sipanduApi.updateMasterJenisTagihan(item.id, {
-          is_active: newStatus,
-          status: newStatus ? "aktif" : "tidak_aktif",
-        });
       } else if (activeTab === "kategori") {
         await sipanduApi.updateMasterKategori(item.id, {
           is_active: newStatus,
@@ -437,7 +424,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ onShowToast }) =
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    const requiresKategori = activeTab === "jenis_tagihan";
+    const requiresKategori = activeTab === "jenis_pembayaran";
     const requiresJenisDokumen = activeTab === "kategori";
     const kategoriString = selectedKategoriList.join(", ");
     const jenisDokumenString = selectedJenisDokumenList.join(", ");
@@ -470,22 +457,13 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ onShowToast }) =
           const res = await sipanduApi.createMasterUnit({ nama, keterangan, is_active: isActive });
           if (!res.success) throw new Error(res.message);
         } else if (activeTab === "jenis_pembayaran") {
-          const res = await sipanduApi.createMasterJenisPembayaran({ nama, keterangan, is_active: isActive });
+          const res = await sipanduApi.createMasterJenisPembayaran({ nama, kategori: kategoriString, keterangan, is_active: isActive });
           if (!res.success) throw new Error(res.message);
           fetchJenisPembayaranOptions();
         } else if (activeTab === "jenis_dokumen") {
           const res = await sipanduApi.createMasterJenisDokumen({ nama, keterangan, is_active: isActive });
           if (!res.success) throw new Error(res.message);
           fetchJenisDokumenOptions();
-        } else if (activeTab === "jenis_tagihan") {
-          const res = await sipanduApi.createMasterJenisTagihan({
-            nama,
-            kategori: kategoriString,
-            keterangan,
-            is_active: isActive,
-            status: isActive ? "aktif" : "tidak_aktif",
-          });
-          if (!res.success) throw new Error(res.message);
         } else if (activeTab === "kategori") {
           const res = await sipanduApi.createMasterKategori({
             nama,
@@ -509,22 +487,13 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ onShowToast }) =
           const res = await sipanduApi.updateMasterUnit(selectedItem.id, { nama, keterangan, is_active: isActive });
           if (!res.success) throw new Error(res.message);
         } else if (activeTab === "jenis_pembayaran") {
-          const res = await sipanduApi.updateMasterJenisPembayaran(selectedItem.id, { nama, keterangan, is_active: isActive });
+          const res = await sipanduApi.updateMasterJenisPembayaran(selectedItem.id, { nama, kategori: kategoriString, keterangan, is_active: isActive });
           if (!res.success) throw new Error(res.message);
           fetchJenisPembayaranOptions();
         } else if (activeTab === "jenis_dokumen") {
           const res = await sipanduApi.updateMasterJenisDokumen(selectedItem.id, { nama, keterangan, is_active: isActive });
           if (!res.success) throw new Error(res.message);
           fetchJenisDokumenOptions();
-        } else if (activeTab === "jenis_tagihan") {
-          const res = await sipanduApi.updateMasterJenisTagihan(selectedItem.id, {
-            nama,
-            kategori: kategoriString,
-            keterangan,
-            is_active: isActive,
-            status: isActive ? "aktif" : "tidak_aktif",
-          });
-          if (!res.success) throw new Error(res.message);
         } else if (activeTab === "kategori") {
           const res = await sipanduApi.updateMasterKategori(selectedItem.id, {
             nama,
@@ -585,9 +554,6 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ onShowToast }) =
         const res = await sipanduApi.deleteMasterJenisDokumen(itemToDelete.id);
         if (!res.success) throw new Error(res.message);
         fetchJenisDokumenOptions();
-      } else if (itemToDelete.type === "jenis_tagihan") {
-        const res = await sipanduApi.deleteMasterJenisTagihan(itemToDelete.id);
-        if (!res.success) throw new Error(res.message);
       } else if (itemToDelete.type === "kategori") {
         const res = await sipanduApi.deleteMasterKategori(itemToDelete.id);
         if (!res.success) throw new Error(res.message);
@@ -683,24 +649,6 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ onShowToast }) =
               <span>Master Unit</span>
             </button>
 
-            {/* TAB MASTER JENIS PEMBAYARAN */}
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab("jenis_pembayaran");
-                setSearch("");
-                setPage(1);
-              }}
-              className={`flex items-center gap-2 px-4 py-2 text-xs font-extrabold transition-all border-b-2 cursor-pointer whitespace-nowrap ${
-                activeTab === "jenis_pembayaran"
-                  ? "border-indigo-600 text-indigo-600 bg-white rounded-t-lg shadow-2xs"
-                  : "border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-100/60 rounded-t-lg"
-              }`}
-            >
-              <Receipt className={`h-3.5 w-3.5 ${activeTab === "jenis_pembayaran" ? "text-indigo-600" : "text-slate-400"}`} />
-              <span>Master Jenis Pembayaran</span>
-            </button>
-
             {/* TAB MASTER JENIS DOKUMEN */}
             <button
               type="button"
@@ -719,24 +667,6 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ onShowToast }) =
               <span>Master Jenis Dokumen</span>
             </button>
 
-            {/* TAB MASTER JENIS TAGIHAN */}
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab("jenis_tagihan");
-                setSearch("");
-                setPage(1);
-              }}
-              className={`flex items-center gap-2 px-4 py-2 text-xs font-extrabold transition-all border-b-2 cursor-pointer whitespace-nowrap ${
-                activeTab === "jenis_tagihan"
-                  ? "border-emerald-600 text-emerald-600 bg-white rounded-t-lg shadow-2xs"
-                  : "border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-100/60 rounded-t-lg"
-              }`}
-            >
-              <Tags className={`h-3.5 w-3.5 ${activeTab === "jenis_tagihan" ? "text-emerald-600" : "text-slate-400"}`} />
-              <span>Master Jenis Tagihan</span>
-            </button>
-
             {/* TAB MASTER KATEGORI */}
             <button
               type="button"
@@ -753,6 +683,24 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ onShowToast }) =
             >
               <FolderTree className={`h-3.5 w-3.5 ${activeTab === "kategori" ? "text-purple-600" : "text-slate-400"}`} />
               <span>Master Kategori</span>
+            </button>
+
+            {/* TAB MASTER JENIS PEMBAYARAN */}
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab("jenis_pembayaran");
+                setSearch("");
+                setPage(1);
+              }}
+              className={`flex items-center gap-2 px-4 py-2 text-xs font-extrabold transition-all border-b-2 cursor-pointer whitespace-nowrap ${
+                activeTab === "jenis_pembayaran"
+                  ? "border-indigo-600 text-indigo-600 bg-white rounded-t-lg shadow-2xs"
+                  : "border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-100/60 rounded-t-lg"
+              }`}
+            >
+              <Receipt className={`h-3.5 w-3.5 ${activeTab === "jenis_pembayaran" ? "text-indigo-600" : "text-slate-400"}`} />
+              <span>Master Jenis Pembayaran</span>
             </button>
           </div>
         </div>
@@ -810,7 +758,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ onShowToast }) =
               <tr className="bg-slate-50/80 border-b border-slate-200 text-slate-600 uppercase tracking-wider font-extrabold text-[11px]">
                 <th className="px-3 py-2.5 text-center w-12">No.</th>
                 <th className="px-4 py-2.5">{entityTitle}</th>
-                {activeTab === "jenis_tagihan" && (
+                {activeTab === "jenis_pembayaran" && (
                   <th className="px-4 py-2.5 w-60">Kategori</th>
                 )}
                 {activeTab === "kategori" && (
@@ -829,7 +777,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ onShowToast }) =
               {loading ? (
                 <tr>
                   <td
-                    colSpan={activeTab === "units" ? 5 : activeTab === "jenis_tagihan" || activeTab === "kategori" ? 4 : 3}
+                    colSpan={activeTab === "units" ? 5 : activeTab === "jenis_pembayaran" || activeTab === "kategori" ? 4 : 3}
                     className="px-4 py-10 text-center text-slate-500"
                   >
                     <div className="flex flex-col items-center justify-center gap-1.5">
@@ -841,7 +789,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ onShowToast }) =
               ) : paginatedList.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={activeTab === "units" ? 5 : activeTab === "jenis_tagihan" || activeTab === "kategori" ? 4 : 3}
+                    colSpan={activeTab === "units" ? 5 : activeTab === "jenis_pembayaran" || activeTab === "kategori" ? 4 : 3}
                     className="px-4 py-10 text-center text-slate-500"
                   >
                     <div className="flex flex-col items-center justify-center">
@@ -890,8 +838,8 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ onShowToast }) =
                         </div>
                       </td>
 
-                      {/* Kolom Kategori Khusus Jenis Tagihan */}
-                      {activeTab === "jenis_tagihan" && (
+                      {/* Kolom Kategori Khusus Jenis Pembayaran */}
+                      {activeTab === "jenis_pembayaran" && (
                         <td className="px-4 py-2.5">
                           <div className="flex flex-wrap items-center gap-1.5">
                             {itemKategoriTags.length === 0 ? (
@@ -1220,11 +1168,11 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ onShowToast }) =
                   )}
                 </div>
 
-                {/* Field Kategori dengan MultiSelectSearch (Khusus Tab Jenis Tagihan) */}
-                {activeTab === "jenis_tagihan" && (
+                {/* Field Kategori dengan MultiSelectSearch (Khusus Tab Jenis Pembayaran) */}
+                {activeTab === "jenis_pembayaran" && (
                   <div>
                     <MultiSelectSearch
-                      label="Kategori Jenis Tagihan"
+                      label="Kategori"
                       required
                       value={selectedKategoriList}
                       onChange={(vals) => {
