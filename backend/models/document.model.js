@@ -24,6 +24,10 @@ class PaymentDocument {
     bast_generated = false,
     bap_generated = false,
     bapp_generated = false,
+    bast_signed_file = null,
+    bap_signed_file = null,
+    bapp_signed_file = null,
+    sumber_anggaran = '',
     ppd_generated = false,
     official_docs_data = {},
     status = 'menunggu_verifikasi',
@@ -60,6 +64,10 @@ class PaymentDocument {
     this.bast_generated = Boolean(bast_generated);
     this.bap_generated = Boolean(bap_generated);
     this.bapp_generated = Boolean(bapp_generated);
+    this.bast_signed_file = bast_signed_file || null;
+    this.bap_signed_file = bap_signed_file || null;
+    this.bapp_signed_file = bapp_signed_file || null;
+    this.sumber_anggaran = sumber_anggaran || '';
     this.ppd_generated = Boolean(ppd_generated);
     this.official_docs_data = official_docs_data || {};
     this.catatan_revisi = catatan_revisi;

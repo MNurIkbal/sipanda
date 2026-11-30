@@ -795,10 +795,6 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
 
                                 {/* Isi Preview: Jika PDF/Gambar tampilkan atau simulasikan lembar dokumen dari metadata */}
                                 <div className="p-3.5 bg-slate-800/95 flex-1 flex flex-col overflow-y-auto relative">
-                                  {/* Watermark polos tanpa card di pojok kanan bawah */}
-                                  <div className="absolute bottom-4 right-5 z-20 pointer-events-none select-none text-[11px] font-bold text-slate-300 drop-shadow-xs tracking-wide">
-                                    {currentUser?.full_name || document.ppk_name || "Petugas"} | {formatDateTimeID(new Date().toISOString(), { format: "long", includeTimezone: false })}
-                                  </div>
 
                                   {/\.(pdf)$/i.test(activeAttachment.file_name || "") ? (
                                     <iframe

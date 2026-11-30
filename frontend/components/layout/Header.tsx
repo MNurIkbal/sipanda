@@ -324,13 +324,9 @@ export const Header: React.FC<HeaderProps> = ({
                               {isUnread && (
                                 <span className="absolute top-4 right-3 h-2 w-2 rounded-full bg-blue-600"></span>
                               )}
-
-                              {/* Icon */}
                               <div className={`shrink-0 p-2 rounded-xl border ${badgeBg}`}>
                                 {iconNode}
                               </div>
-
-                              {/* Content */}
                               <div className="flex-1 min-w-0 pr-2">
                                 <div className="flex items-center gap-1.5">
                                   <h5 className={`text-xs truncate ${isUnread ? "font-black text-slate-900" : "font-bold text-slate-700"}`}>
@@ -354,14 +350,10 @@ export const Header: React.FC<HeaderProps> = ({
                         })
                       )}
                     </div>
-
-
                   </div>
                 </>
               )}
             </div>
-            
-            {/* Profile Avatar Button Trigger */}
             <div className="relative">
               <button
                 type="button"
@@ -371,7 +363,6 @@ export const Header: React.FC<HeaderProps> = ({
                 }}
                 className="flex items-center gap-2.5 p-1.5 pr-3 rounded-2xl border border-slate-200/90 bg-white hover:bg-slate-50 transition shadow-2xs cursor-pointer group"
               >
-                {/* Avatar Initial */}
                 <div className="relative">
                   <div className="h-8 w-8 flex items-center justify-center rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-blue-500 text-white font-black text-xs shadow-md shadow-blue-500/25 ring-2 ring-white">
                     {currentUser?.full_name?.charAt(0) || "U"}
@@ -394,20 +385,15 @@ export const Header: React.FC<HeaderProps> = ({
                       : "PPK"}
                   </div>
                 </div>
-
                 <ChevronDown className={`h-4 w-4 text-slate-400 transition-transform duration-200 ${showProfileMenu ? "rotate-180 text-blue-600" : ""}`} />
               </button>
-
-              {/* Profile Menu Dropdown */}
               {showProfileMenu && (
                 <>
                   <div
                     className="fixed inset-0 z-40"
                     onClick={() => setShowProfileMenu(false)}
                   />
-                  <div className="absolute right-0 mt-2 w-64 rounded-2xl bg-white p-2 shadow-2xl border border-slate-200/90 z-50 animate-in fade-in zoom-in-95 duration-150">
-                    
-                    {/* Header info in dropdown */}
+                  <div className="absolute right-0 mt-2 w-64 rounded-2xl bg-white p-2 shadow-2xl border border-slate-200/90 z-50 animate-in fade-in zoom-in-95 duration-150">                    
                     <div className="p-3 border-b border-slate-100 bg-slate-50/70 rounded-xl mb-1">
                       <div className="text-xs font-extrabold text-slate-900 truncate">
                         {currentUser?.full_name}
@@ -427,8 +413,6 @@ export const Header: React.FC<HeaderProps> = ({
                           : "PPK"}
                       </div>
                     </div>
-
-                    {/* Tombol Ganti Password */}
                     <button
                       type="button"
                       onClick={() => {
@@ -440,10 +424,7 @@ export const Header: React.FC<HeaderProps> = ({
                       <KeyRound className="h-4 w-4 text-slate-400" />
                       <span>Ganti Password</span>
                     </button>
-
                     <div className="my-1 border-t border-slate-100" />
-
-                    {/* Tombol Logout */}
                     <button
                       type="button"
                       onClick={() => {
@@ -459,13 +440,9 @@ export const Header: React.FC<HeaderProps> = ({
                 </>
               )}
             </div>
-
           </div>
-
         </div>
       </header>
-
-      {/* Modal Ganti Password */}
       {showPasswordModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-fade-in">
           <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border border-slate-200/90 animate-in zoom-in-95 duration-150">
@@ -502,7 +479,6 @@ export const Header: React.FC<HeaderProps> = ({
                   className="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-blue-500 font-medium"
                 />
               </div>
-
               <div>
                 <label className="block font-bold text-slate-700 mb-1">
                   Password Baru <span className="text-red-500">*</span>
@@ -519,7 +495,6 @@ export const Header: React.FC<HeaderProps> = ({
                   Minimal 8 karakter, harus memuat huruf besar (A-Z) dan huruf kecil (a-z).
                 </p>
               </div>
-
               <div>
                 <label className="block font-bold text-slate-700 mb-1">
                   Konfirmasi Password Baru <span className="text-red-500">*</span>
@@ -533,7 +508,6 @@ export const Header: React.FC<HeaderProps> = ({
                   className="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:outline-none focus:border-blue-500 font-medium"
                 />
               </div>
-
               <div className="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
                 <button
                   type="button"

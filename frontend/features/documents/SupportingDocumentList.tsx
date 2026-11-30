@@ -705,9 +705,15 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
                                     className="flex-1 flex items-center gap-2 px-2.5 py-2 text-xs font-bold text-slate-800 hover:text-blue-600 transition cursor-pointer text-left"
                                   >
                                     <Printer className="h-3.5 w-3.5 text-blue-600 shrink-0" />
-                                    <span>{doc.bast_generated ? "Cetak BAST" : "Generate BAST"}</span>
+                                    <span>
+                                      {(doc as any).bast_signed_file
+                                        ? "Download BAST"
+                                        : doc.bast_generated
+                                        ? "Cetak BAST"
+                                        : "Generate BAST"}
+                                    </span>
                                   </button>
-                                  {doc.bast_generated && (
+                                  {doc.bast_generated && canEditOfficialDocs && (
                                     <button
                                       type="button"
                                       onClick={() => {
@@ -748,9 +754,15 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
                                     className="flex-1 flex items-center gap-2 px-2.5 py-2 text-xs font-bold text-slate-800 hover:text-indigo-600 transition cursor-pointer text-left"
                                   >
                                     <Printer className="h-3.5 w-3.5 text-indigo-600 shrink-0" />
-                                    <span>{doc.bap_generated ? "Cetak BAP" : "Generate BAP"}</span>
+                                    <span>
+                                      {(doc as any).bap_signed_file
+                                        ? "Download BAP"
+                                        : doc.bap_generated
+                                        ? "Cetak BAP"
+                                        : "Generate BAP"}
+                                    </span>
                                   </button>
-                                  {doc.bap_generated && (
+                                  {doc.bap_generated && canEditOfficialDocs && (
                                     <button
                                       type="button"
                                       onClick={() => {
@@ -791,9 +803,15 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
                                     className="flex-1 flex items-center gap-2 px-2.5 py-2 text-xs font-bold text-slate-800 hover:text-blue-600 transition cursor-pointer text-left"
                                   >
                                     <Printer className="h-3.5 w-3.5 text-blue-600 shrink-0" />
-                                    <span>{doc.bapp_generated ? "Cetak BAPP" : "Generate BAPP"}</span>
+                                    <span>
+                                      {(doc as any).bapp_signed_file
+                                        ? "Download BAPP"
+                                        : doc.bapp_generated
+                                        ? "Cetak BAPP"
+                                        : "Generate BAPP"}
+                                    </span>
                                   </button>
-                                  {doc.bapp_generated && (
+                                  {doc.bapp_generated && canEditOfficialDocs && (
                                     <button
                                       type="button"
                                       onClick={() => {

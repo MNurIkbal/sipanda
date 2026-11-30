@@ -655,7 +655,45 @@ class DocumentService {
         const originalName = att.file_name || path.basename(fullPath);
         const entryName = `${i + 1}_${prefix}${originalName}`.replace(/\s+/g, '_');
 
-        zip.addLocalFile(fullPath, '', entryName);
+        if (entryName.toLowerCase().endsWith('.docx')) {
+          try {
+            const now = new Date();
+            const months = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+            const pad = (n) => String(n).padStart(2, '0');
+            const wmText = `${doc.ppk_name || 'Petugas'} | ${now.getDate()} ${months[now.getMonth()]} ${now.getFullYear()} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+            const docxZip = new AdmZip(fullPath);
+            const footerPath = 'word/footer1.xml';
+            const wmPara = `<w:p><w:pPr><w:jc w:val="right"/></w:pPr><w:r><w:rPr><w:color w:val="64748B"/><w:sz w:val="16"/></w:rPr><w:t>${wmText}</w:t></w:r></w:p>`;
+            if (docxZip.getEntry(footerPath)) {
+              let fXml = docxZip.readAsText(footerPath);
+              fXml = fXml.replace('</w:ftr>', `${wmPara}</w:ftr>`);
+              docxZip.updateFile(footerPath, Buffer.from(fXml, 'utf8'));
+            } else {
+              const newFooter = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">${wmPara}</w:ftr>`;
+              docxZip.addFile(footerPath, Buffer.from(newFooter, 'utf8'));
+              let ct = docxZip.readAsText('[Content_Types].xml');
+              if (ct && !ct.includes('/word/footer1.xml')) {
+                ct = ct.replace('</Types>', '<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>');
+                docxZip.updateFile('[Content_Types].xml', Buffer.from(ct, 'utf8'));
+              }
+              let rels = docxZip.readAsText('word/_rels/document.xml.rels');
+              if (rels && !rels.includes('footer1.xml')) {
+                rels = rels.replace('</Relationships>', '<Relationship Id="rIdWmFooter" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/></Relationships>');
+                docxZip.updateFile('word/_rels/document.xml.rels', Buffer.from(rels, 'utf8'));
+              }
+              let docXml = docxZip.readAsText('word/document.xml');
+              if (docXml && docXml.includes('<w:sectPr')) {
+                docXml = docXml.replace(/<w:sectPr([^>]*)>/, '<w:sectPr$1><w:footerReference w:type="default" r:id="rIdWmFooter"/>');
+                docxZip.updateFile('word/document.xml', Buffer.from(docXml, 'utf8'));
+              }
+            }
+            zip.addFile(entryName, docxZip.toBuffer());
+          } catch (wmErr) {
+            zip.addLocalFile(fullPath, '', entryName);
+          }
+        } else {
+          zip.addLocalFile(fullPath, '', entryName);
+        }
         fileCount++;
       }
     }

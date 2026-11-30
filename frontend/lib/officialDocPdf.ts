@@ -449,7 +449,7 @@ export async function getOfficialDocHtml(doc: PaymentDocument, type: GeneratorTy
           font-family: Arial, Helvetica, sans-serif;
           font-size: 8.5pt;
           font-weight: bold;
-          color: rgba(30, 41, 59, 0.75);
+          color: #64748b;
           background: transparent;
           border: none;
           padding: 0;
@@ -469,7 +469,7 @@ export async function getOfficialDocHtml(doc: PaymentDocument, type: GeneratorTy
             bottom: 10mm;
             right: 10mm;
             font-size: 8pt;
-            color: rgba(30, 41, 59, 0.75);
+            color: #64748b;
             background: transparent;
             border: none;
             padding: 0;
@@ -478,8 +478,6 @@ export async function getOfficialDocHtml(doc: PaymentDocument, type: GeneratorTy
       </style>
     </head>
     <body>
-      <!-- Watermark Pojok Kanan Bawah Sesuai Request User -->
-      <div class="doc-watermark-corner">${watermarkText}</div>
       ${type === "PPD"
       ? `
       <!-- FORMAT KHUSUS SURAT PERMINTAAN PENCAIRAN DANA (PPD) SESUAI TEMPLATE GAMBAR -->

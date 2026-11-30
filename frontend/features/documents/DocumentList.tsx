@@ -430,6 +430,7 @@ export const DocumentList: React.FC<DocumentListProps> = ({
                 <th className="px-5 py-3.5">Jenis Pembayaran / Perihal</th>
                 <th className="px-5 py-3.5">PPK / Unit Kerja</th>
                 <th className="px-5 py-3.5">Nilai Pembayaran</th>
+                <th className="px-5 py-3.5">Sumber Anggaran</th>
                 <th className="px-5 py-3.5">Status</th>
                 <th className="px-5 py-3.5">Lampiran Berkas</th>
                 <th className="px-5 py-3.5 text-center w-20">Aksi</th>
@@ -500,6 +501,12 @@ export const DocumentList: React.FC<DocumentListProps> = ({
                     <td className="px-5 py-3.5 whitespace-nowrap">
                       <div className="font-black text-slate-900 text-sm font-mono tracking-tight">
                         Rp {Number(doc.nilai_pembayaran).toLocaleString("id-ID")}
+                      </div>
+                    </td>
+
+                    <td className="px-5 py-3.5 whitespace-nowrap">
+                      <div className="text-xs font-bold text-slate-700">
+                        {(doc as any).sumber_anggaran || "-"}
                       </div>
                     </td>
 

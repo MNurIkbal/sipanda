@@ -193,8 +193,8 @@ class DocumentRepository {
           ppk_name, unit_kerja, nilai_pembayaran, status,
           legend_status, legend_color, created_by_id,
           jenis_dokumen, jenis_tagihan, perihal, tanggal_dokumen, tanggal_diterima,
-          pihak_eksternal, keterangan, verifikator_id, verifikator_name
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
+          pihak_eksternal, keterangan, verifikator_id, verifikator_name, sumber_anggaran
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
         RETURNING *
       `;
 
@@ -219,6 +219,7 @@ class DocumentRepository {
         docData.keterangan || '',
         docData.verifikator_id ? parseInt(docData.verifikator_id, 10) : null,
         docData.verifikator_name || null,
+        docData.sumber_anggaran || '',
       ];
 
       const docRes = await client.query(docQuery, docValues);

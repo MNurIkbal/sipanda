@@ -1,10 +1,10 @@
-- notifikasi untuk setiap aktifitas daftar dokumen 
-- setiap PPK daftar dokumen berbeda 
+- notifikasi untuk setiap aktifitas daftar dokumen (check)
+- setiap PPK daftar dokumen berbeda  (check)
     contoh ppk A mengupload daftar dokumen A maka ppk B tidak bisa melihatnya(itu dokumennya private)
-- assign Validator(biro 01) dari daftar dokumen berbeda-beda.
+- assign Validator(biro 01) dari daftar dokumen berbeda-beda. (check)
     contoh ppk A mengirimkan dokumen ke validator A
            ppk B mengirimkan dokumen ke validator B
--download ALL pake zip nanti isinya semua dokumen nya 
+-download ALL pake zip nanti isinya semua dokumen nya  (check)
 -watermark di semua dokumen di bagian pojok kanan Nama | waktu 
     contoh admin | 8 Juni 2026 19:10
 - preview all dokumen yang di upload ppk.jadi ada fitur semua preview dokumen yang sudah di upload berupa pdf

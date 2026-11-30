@@ -259,6 +259,9 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
   const [ppkName, setPpkName] = useState(
     initialData?.ppk_name || currentUser?.full_name || "Andi Pratama"
   );
+  const [sumberAnggaran, setSumberAnggaran] = useState(
+    (initialData as any)?.sumber_anggaran || ""
+  );
   const [nilaiPembayaran, setNilaiPembayaran] = useState(
     initialData?.nilai_pembayaran
       ? new Intl.NumberFormat("id-ID").format(Number(initialData.nilai_pembayaran))
@@ -926,6 +929,7 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
         unit_kerja: unitPpk,
         ppk_name: ppkName,
         nilai_pembayaran: nilaiPembayaran,
+        sumber_anggaran: sumberAnggaran,
         keterangan,
         supporting_docs: supportingDocs,
         is_edit_mode: Boolean(initialData),
@@ -946,6 +950,7 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
     setFormErrors({});
 
     const formData = new FormData();
+    formData.append("sumber_anggaran", sumberAnggaran.trim());
     if (verifikatorId) {
       formData.append("verifikator_id", verifikatorId);
       const selectedVerif = verifikatorOptions.find((v) => v.value === verifikatorId);
@@ -1496,6 +1501,30 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
             {formErrors.nilai_pembayaran && (
               <p className="text-[11px] text-red-500 font-semibold mt-1">
                 {formErrors.nilai_pembayaran}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label className="block font-bold text-slate-700 mb-1.5">
+              Sumber Anggaran <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="text"
+              placeholder="Contoh: DIPA BIN TA 2026 / APBN"
+              value={sumberAnggaran}
+              onChange={(e) => {
+                setSumberAnggaran(e.target.value);
+                if (formErrors.sumber_anggaran) setFormErrors((prev) => ({ ...prev, sumber_anggaran: undefined }));
+              }}
+              className={`w-full px-3.5 py-2.5 rounded-xl border bg-white placeholder:text-slate-400 focus:outline-none focus:ring-1 font-medium transition ${formErrors.sumber_anggaran
+                ? "border-red-400 focus:border-red-500 focus:ring-red-400 bg-red-50/20"
+                : "border-slate-200/90 focus:border-blue-500 focus:ring-blue-500"
+                }`}
+            />
+            {formErrors.sumber_anggaran && (
+              <p className="text-[11px] text-red-500 font-semibold mt-1">
+                {formErrors.sumber_anggaran}
               </p>
             )}
           </div>

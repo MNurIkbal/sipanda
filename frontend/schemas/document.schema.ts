@@ -28,6 +28,7 @@ export interface DocumentFormInput {
   unit_kerja: string;
   ppk_name?: string;
   nilai_pembayaran: string | number;
+  sumber_anggaran: string;
   keterangan?: string;
   supporting_docs?: SupportingDocumentInput[];
   is_edit_mode?: boolean;
@@ -52,6 +53,7 @@ export interface DocumentValidationError {
   tanggal_diterima?: string;
   pihak_eksternal?: string;
   unit_kerja?: string;
+  sumber_anggaran?: string;
   ppk_name?: string;
   nilai_pembayaran?: string;
   keterangan?: string;
@@ -291,6 +293,10 @@ export const documentValidationSchema = {
 
     const perihalErr = documentValidationSchema.validatePerihal(data.perihal);
     if (perihalErr) errors.perihal = perihalErr;
+
+    if (!data.sumber_anggaran || !data.sumber_anggaran.trim()) {
+      errors.sumber_anggaran = "Sumber anggaran wajib diisi!";
+    }
 
     const tanggalDokErr = documentValidationSchema.validateTanggalDokumen(data.tanggal_dokumen);
     if (tanggalDokErr) errors.tanggal_dokumen = tanggalDokErr;
