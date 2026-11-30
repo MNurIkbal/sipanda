@@ -45,6 +45,19 @@ export const UserManagement: React.FC<UserManagementProps> = ({
   const [users, setUsers] = useState<User[]>([]);
   const [totalUsers, setTotalUsers] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [unitOptions, setUnitOptions] = useState<{ label: string; value: string }[]>([]);
+
+  useEffect(() => {
+    sipanduApi.getMasterUnits().then((res) => {
+      if (res.success && res.data) {
+        setUnitOptions(
+          res.data
+            .filter((u: any) => u.is_active !== false)
+            .map((u: any) => ({ label: u.nama, value: u.nama }))
+        );
+      }
+    }).catch(() => { });
+  }, []);
 
   // Parameter Query Hit API: search, role, page, limit (size)
   const [search, setSearch] = useState("");
@@ -352,9 +365,9 @@ export const UserManagement: React.FC<UserManagementProps> = ({
                 className="text-xs border border-slate-300 bg-white hover:bg-slate-50 rounded-xl px-3 py-2 font-bold text-slate-800 outline-none cursor-pointer transition shadow-2xs"
               >
                 <option value="ALL">Semua Role</option>
-                <option value="biro_01">Biro 01 (Verifikator)</option>
-                <option value="delegate">Delegate (Biro 01)</option>
-                <option value="ppk">PPK (Pengaju)</option>
+                <option value="biro_01">Biro 01</option>
+                <option value="delegate">Delegate</option>
+                <option value="ppk">PPK</option>
                 <option value="superadmin">Superadmin</option>
               </select>
             </div>
@@ -387,7 +400,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({
               <tr className="bg-slate-100/90 border-b border-slate-200 text-slate-700 uppercase tracking-wider font-black text-xs">
                 <th className="px-4 py-3.5 text-center w-12">No.</th>
                 <th className="px-5 py-3.5">Nama</th>
-                <th className="px-5 py-3.5">Email Akun (Login)</th>
+                <th className="px-5 py-3.5">Email</th>
                 <th className="px-5 py-3.5">Role Level</th>
                 <th className="px-5 py-3.5">NIP</th>
                 <th className="px-5 py-3.5">Unit Kerja</th>
@@ -753,7 +766,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({
                     {(modalMode === "create" || form.password.length > 0) && (
                       <div className="mt-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
                         <div className="text-[11px] font-extrabold text-slate-700 flex items-center justify-between">
-                          <span>Evaluasi Kekuatan Password (Real-time):</span>
+                          <span>Evaluasi Kekuatan Password:</span>
                           <span
                             className={`px-2 py-0.5 rounded text-[10px] font-black ${
                               passwordCriteria.minLen && passwordCriteria.hasUpper && passwordCriteria.hasLower
@@ -787,11 +800,6 @@ export const UserManagement: React.FC<UserManagementProps> = ({
                             <CheckCircle2 className={`h-3.5 w-3.5 ${passwordCriteria.hasNumber ? "text-emerald-600" : "text-slate-300"}`} />
                             <span>Angka Numerik (0-9) - Direkomendasikan</span>
                           </div>
-                        </div>
-
-                        <div className="text-[10px] text-slate-400 pt-1 border-t border-slate-200/60 flex items-center gap-1">
-                          <Lock className="h-3 w-3 text-slate-400 shrink-0" />
-                          <span>Password disimpan secara terenkripsi (SHA-256 salted hash) ke database.</span>
                         </div>
                       </div>
                     )}
@@ -878,7 +886,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({
                 {form.role === "delegate" && (
                   <div className="pt-3 border-t border-slate-100 animate-in fade-in duration-150">
                     <SelectSearch
-                      label="Pilih Akun Biro 01 yang Didelegasikan"
+                      label="Pilih Akun yang didelegasikan"
                       required
                       placeholder="Pilih akun Biro 01..."
                       searchPlaceholder="Cari nama atau email akun Biro 01..."
@@ -903,16 +911,12 @@ export const UserManagement: React.FC<UserManagementProps> = ({
                           label: `${bu.full_name} (${bu.email})`,
                           description: alreadyDelegatedUser
                             ? `Sudah didelegasikan ke: ${alreadyDelegatedUser.full_name}`
-                            : (bu.unit_kerja || "Biro 01 Keuangan"),
+                            : (bu.unit_kerja || ""),
                           badge: alreadyDelegatedUser ? "Sudah Ada Delegate" : undefined,
                           badgeColor: alreadyDelegatedUser ? "amber" : undefined,
                         };
                       })}
                     />
-
-                    <p className="text-[11px] text-amber-700 bg-amber-50/70 p-2.5 rounded-xl border border-amber-200/60 leading-relaxed mt-2.5">
-                      * <strong>Ketentuan Delegasi:</strong> 1 akun Delegate hanya dapat terhubung ke 1 akun Biro 01, dan setiap akun Biro 01 tidak dapat memiliki lebih dari 1 akun Delegate.
-                    </p>
                   </div>
                 )}
               </div>
@@ -957,29 +961,30 @@ export const UserManagement: React.FC<UserManagementProps> = ({
                   </div>
 
                   <div>
-                    <label className="block font-bold text-slate-700 mb-1.5">
-                      Unit Kerja
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="Contoh: PPK Pengadaan Barang/Jasa (opsional)"
+                    <SelectSearch
+                      label="Unit Kerja"
+                      placeholder="Pilih atau cari Unit Kerja..."
+                      searchPlaceholder="Ketik nama Unit Kerja..."
                       value={form.unit_kerja}
-                      onChange={(e) => {
-                        setForm({ ...form, unit_kerja: e.target.value });
+                      onChange={(val) => {
+                        setForm({ ...form, unit_kerja: val });
                         if (fieldErrors.unit_kerja) setFieldErrors({ ...fieldErrors, unit_kerja: undefined });
                       }}
-                      className={`w-full px-3.5 py-2.5 rounded-xl border font-medium transition ${
-                        fieldErrors.unit_kerja
-                          ? "border-rose-400 bg-rose-50/30 focus:border-rose-500"
-                          : "border-slate-200 focus:outline-none focus:border-blue-500"
-                      }`}
+                      options={unitOptions}
+                      onSearch={(q) => {
+                        sipanduApi.getMasterUnits({ search: q }).then((res) => {
+                          if (res.success && res.data) {
+                            setUnitOptions(
+                              res.data
+                                .filter((u: any) => u.is_active !== false)
+                                .map((u: any) => ({ label: u.nama, value: u.nama }))
+                            );
+                          }
+                        }).catch(() => { });
+                      }}
+                      error={fieldErrors.unit_kerja}
+                      emptyMessage="Tidak ada Unit Kerja ditemukan"
                     />
-                    {fieldErrors.unit_kerja && (
-                      <p className="text-[11px] text-rose-600 font-semibold mt-1 flex items-center gap-1">
-                        <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                        {fieldErrors.unit_kerja}
-                      </p>
-                    )}
                   </div>
 
                   <div>

@@ -17,6 +17,7 @@ router.put('/:id/revisi', upload.array('files', 10), (req, res) => documentContr
 router.post('/:id/stage', (req, res) => documentController.updateStage(req, res));
 
 router.post('/:id/generate-official', (req, res) => documentController.saveOfficialDoc(req, res));
+router.post('/:id/upload-signed-official', upload.single('file'), (req, res) => documentController.uploadSignedOfficialDoc(req, res));
 
 router.post('/:id/reset-official', (req, res) => documentController.resetOfficialDocs(req, res));
 

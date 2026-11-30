@@ -565,7 +565,7 @@ class VeriTextService {
         },
         body: formData,
         signal: AbortSignal.timeout(60000),
-      });
+      });      
 
       if (response.ok) {
         const json = await response.json();

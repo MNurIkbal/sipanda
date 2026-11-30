@@ -428,7 +428,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
             <form onSubmit={handleLogin} className="space-y-5 text-xs sm:text-sm" noValidate>
               <div>
                 <label className="block font-bold text-slate-800 mb-2">
-                  Alamat Email Akun
+                  Email
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400">
@@ -462,7 +462,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
               <div>
                 <div className="flex items-center justify-between mb-2">
                   <label className="block font-bold text-slate-800">
-                    Password Akun
+                    Password 
                   </label>
                   <button
                     type="button"

@@ -182,6 +182,45 @@ class DocumentController {
       return errorResponse(res, `Gagal memproses ekstraksi VeriText: ${err.message}`, 500);
     }
   }
+
+  async uploadSignedOfficialDoc(req, res) {
+    try {
+      const { id } = req.params;
+      const { doc_type } = req.body;
+      if (!req.file) {
+        return errorResponse(res, 'File PDF wajib diunggah!', 400);
+      }
+      if (req.file.mimetype !== 'application/pdf' && !req.file.originalname.toLowerCase().endsWith('.pdf')) {
+        return errorResponse(res, 'Hanya file PDF yang diperbolehkan!', 400);
+      }
+      if (req.file.size > 10 * 1024 * 1024) {
+        return errorResponse(res, 'Ukuran file maksimal 10 MB!', 400);
+      }
+      const upperType = String(doc_type || '').toUpperCase();
+      if (!['BAST', 'BAP', 'BAPP'].includes(upperType)) {
+        return errorResponse(res, 'Tipe dokumen harus BAST, BAP, atau BAPP!', 400);
+      }
+
+      const colMap = {
+        BAST: 'bast_signed_file',
+        BAP: 'bap_signed_file',
+        BAPP: 'bapp_signed_file',
+      };
+      const filePath = `/uploads/${req.file.filename}`;
+      const db = require('../config/db');
+      await db.query(
+        `UPDATE payment_documents SET ${colMap[upperType]} = $1, updated_at = NOW() WHERE id = $2`,
+        [filePath, parseInt(id, 10)]
+      );
+
+      return successResponse(res, `File ${upperType} bertanda tangan basah berhasil diunggah.`, {
+        doc_type: upperType,
+        file_path: filePath,
+      });
+    } catch (err) {
+      return errorResponse(res, err.message || 'Gagal mengunggah file bertanda tangan basah.', 500);
+    }
+  }
 }
 
 module.exports = new DocumentController();

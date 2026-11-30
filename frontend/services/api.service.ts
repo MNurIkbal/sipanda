@@ -216,6 +216,17 @@ export const sipanduApi = {
     });
     return res.json();
   },
+  uploadSignedOfficialDoc: async (id: number, docType: "BAST" | "BAP" | "BAPP", file: File) => {
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("doc_type", docType);
+    const res = await fetch(`${API_BASE}/documents/${id}/upload-signed-official`, {
+      method: "POST",
+      body: formData,
+    });
+    return res.json();
+  },
+
   extractVeriText: async (file: File) => {
     const formData = new FormData();
     formData.append("file", file);

@@ -355,18 +355,6 @@ export const Header: React.FC<HeaderProps> = ({
                       )}
                     </div>
 
-                    {/* Footer Info */}
-                    <div className="p-2.5 bg-slate-50 border-t border-slate-100 text-center">
-                      <span className="text-[10px] text-slate-400 font-medium">
-                        {currentUser?.role === "biro_01"
-                          ? "Role: Biro 01"
-                          : currentUser?.role === "delegate"
-                          ? "Role: Biro 01 (Delegate)"
-                          : currentUser?.role === "ppk"
-                          ? "Role: PPK Pengadaan"
-                          : "Role: Superadmin"}
-                      </span>
-                    </div>
 
                   </div>
                 </>

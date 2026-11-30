@@ -99,11 +99,7 @@ class UserService {
         throw new Error('Akun yang didelegasikan harus merupakan pengguna dengan role Biro 01!');
       }
 
-      // Aturan: 1 akun delegate hanya untuk 1 biro 01, dan 1 akun biro 01 hanya boleh memiliki 1 delegate (tidak boleh 2 atau lebih)
-      const existingDelegate = await userRepository.findDelegateByBiro01Id(delegate_for_user_id);
-      if (existingDelegate) {
-        throw new Error(`Akun Biro 01 "${targetBiro.full_name}" sudah memiliki akun delegate (${existingDelegate.full_name}). 1 akun Biro 01 hanya boleh memiliki 1 akun delegate!`);
-      }
+      // Multi-delegate per Biro 01 diizinkan
     }
 
     // Enkripsi password menggunakan SHA-256 salted hash

@@ -27,6 +27,7 @@ import {
   AlertCircle,
   Archive,
   Download,
+  Upload,
 } from "lucide-react";
 import { PaymentDocument, User } from "@/types/sipandu.types";
 import { formatDateID } from "@/lib/dateFormat";
@@ -73,6 +74,9 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
 
   // Dropdown action position
   const [openDropdownId, setOpenDropdownId] = useState<number | null>(null);
+  const [uploadModalDoc, setUploadModalDoc] = useState<{ doc: PaymentDocument; type: "BAST" | "BAP" | "BAPP" } | null>(null);
+  const [signedFile, setSignedFile] = useState<File | null>(null);
+  const [uploadingSigned, setUploadingSigned] = useState(false);
   const [dropdownPos, setDropdownPos] = useState<{ top: number; right: number } | null>(null);
 
   // Generator Modal State
@@ -244,7 +248,19 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
 
   // Print berkas resmi (BAST, BAP, BAPP) dan otomatis ubah status ke 'review' jika dibuka oleh Biro 01
   const handlePrintDoc = async (doc: PaymentDocument, type: GeneratorType) => {
-    await printOfficialDoc(doc, type, undefined, currentUser);
+    const signedPath =
+      type === "BAST"
+        ? (doc as any).bast_signed_file
+        : type === "BAP"
+        ? (doc as any).bap_signed_file
+        : (doc as any).bapp_signed_file;
+
+    if (signedPath) {
+      const baseUrl = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api").replace(/\/api\/?$/, "");
+      window.open(`${baseUrl}${signedPath}`, "_blank");
+    } else {
+      await printOfficialDoc(doc, type, undefined, currentUser);
+    }
     setOpenDropdownId(null);
 
     if (
@@ -583,15 +599,11 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
                       <td className="px-5 py-4 whitespace-nowrap">
                         <div className="flex items-center gap-1.5">
                           {doc.bast_generated ? (
-                            <button
-                              type="button"
-                              onClick={() => handleDownloadDoc(doc, "BAST")}
-                              title="Klik untuk Unduh PDF BAST"
-                              className="px-2.5 py-1 rounded-lg font-bold text-[10px] tracking-wide transition shadow-2xs border bg-emerald-50 text-emerald-700 border-emerald-300 ring-1 ring-emerald-400/20 hover:bg-emerald-100 hover:scale-105 active:scale-95 flex items-center gap-1 cursor-pointer"
+                            <span
+                              className="px-2.5 py-1 rounded-lg font-bold text-[10px] tracking-wide border bg-emerald-50 text-emerald-700 border-emerald-300 ring-1 ring-emerald-400/20 flex items-center gap-1"
                             >
                               <span>BAST ✓</span>
-                              <Download className="h-2.5 w-2.5 opacity-70" />
-                            </button>
+                            </span>
                           ) : (
                             <span
                               className="px-2.5 py-1 rounded-lg font-bold text-[10px] tracking-wide border bg-slate-100 text-slate-400 border-slate-200"
@@ -601,15 +613,11 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
                           )}
 
                           {doc.bap_generated ? (
-                            <button
-                              type="button"
-                              onClick={() => handleDownloadDoc(doc, "BAP")}
-                              title="Klik untuk Unduh PDF BAP"
-                              className="px-2.5 py-1 rounded-lg font-bold text-[10px] tracking-wide transition shadow-2xs border bg-emerald-50 text-emerald-700 border-emerald-300 ring-1 ring-emerald-400/20 hover:bg-emerald-100 hover:scale-105 active:scale-95 flex items-center gap-1 cursor-pointer"
+                            <span
+                              className="px-2.5 py-1 rounded-lg font-bold text-[10px] tracking-wide border bg-emerald-50 text-emerald-700 border-emerald-300 ring-1 ring-emerald-400/20 flex items-center gap-1"
                             >
                               <span>BAP ✓</span>
-                              <Download className="h-2.5 w-2.5 opacity-70" />
-                            </button>
+                            </span>
                           ) : (
                             <span
                               className="px-2.5 py-1 rounded-lg font-bold text-[10px] tracking-wide border bg-slate-100 text-slate-400 border-slate-200"
@@ -619,15 +627,11 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
                           )}
 
                           {doc.bapp_generated ? (
-                            <button
-                              type="button"
-                              onClick={() => handleDownloadDoc(doc, "BAPP")}
-                              title="Klik untuk Unduh PDF BAPP"
-                              className="px-2.5 py-1 rounded-lg font-bold text-[10px] tracking-wide transition shadow-2xs border bg-emerald-50 text-emerald-700 border-emerald-300 ring-1 ring-emerald-400/20 hover:bg-emerald-100 hover:scale-105 active:scale-95 flex items-center gap-1 cursor-pointer"
+                            <span
+                              className="px-2.5 py-1 rounded-lg font-bold text-[10px] tracking-wide border bg-emerald-50 text-emerald-700 border-emerald-300 ring-1 ring-emerald-400/20 flex items-center gap-1"
                             >
                               <span>BAPP ✓</span>
-                              <Download className="h-2.5 w-2.5 opacity-70" />
-                            </button>
+                            </span>
                           ) : (
                             <span
                               className="px-2.5 py-1 rounded-lg font-bold text-[10px] tracking-wide border bg-slate-100 text-slate-400 border-slate-200"
@@ -681,7 +685,7 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
                                   top: `${dropdownPos.top}px`,
                                   right: `${dropdownPos.right}px`,
                                 }}
-                                className="fixed w-56 rounded-xl bg-white shadow-2xl border border-slate-200 py-1.5 z-[130] text-left animate-in fade-in duration-100"
+                                className="fixed w-72 rounded-xl bg-white shadow-2xl border border-slate-200 py-1.5 z-[130] text-left animate-in fade-in duration-100"
                               >
                                 <div className="px-3.5 py-1 text-[10px] font-black uppercase text-slate-400 tracking-wider">
                                   Generate Berkas Resmi
@@ -706,12 +710,16 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
                                   {doc.bast_generated && (
                                     <button
                                       type="button"
-                                      onClick={() => handleDownloadDoc(doc, "BAST")}
-                                      className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg text-xs font-semibold transition cursor-pointer flex items-center gap-1"
-                                      title="Download PDF BAST"
+                                      onClick={() => {
+                                        setOpenDropdownId(null);
+                                        setSignedFile(null);
+                                        setUploadModalDoc({ doc, type: "BAST" });
+                                      }}
+                                      className="p-1.5 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg text-xs font-semibold transition cursor-pointer flex items-center gap-1"
+                                      title="Upload File BAST Bertanda Tangan Basah (PDF)"
                                     >
-                                      <Download className="h-3 w-3" />
-                                      <span className="text-[11px]">Unduh</span>
+                                      <Upload className="h-3 w-3" />
+                                      <span className="text-[11px]">Upload</span>
                                     </button>
                                   )}
                                   {doc.bast_generated && canEditOfficialDocs && (
@@ -745,12 +753,16 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
                                   {doc.bap_generated && (
                                     <button
                                       type="button"
-                                      onClick={() => handleDownloadDoc(doc, "BAP")}
-                                      className="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg text-xs font-semibold transition cursor-pointer flex items-center gap-1"
-                                      title="Download PDF BAP"
+                                      onClick={() => {
+                                        setOpenDropdownId(null);
+                                        setSignedFile(null);
+                                        setUploadModalDoc({ doc, type: "BAP" });
+                                      }}
+                                      className="p-1.5 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg text-xs font-semibold transition cursor-pointer flex items-center gap-1"
+                                      title="Upload File BAP Bertanda Tangan Basah (PDF)"
                                     >
-                                      <Download className="h-3 w-3" />
-                                      <span className="text-[11px]">Unduh</span>
+                                      <Upload className="h-3 w-3" />
+                                      <span className="text-[11px]">Upload</span>
                                     </button>
                                   )}
                                   {doc.bap_generated && canEditOfficialDocs && (
@@ -784,12 +796,16 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
                                   {doc.bapp_generated && (
                                     <button
                                       type="button"
-                                      onClick={() => handleDownloadDoc(doc, "BAPP")}
-                                      className="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg text-xs font-semibold transition cursor-pointer flex items-center gap-1"
-                                      title="Download PDF BAPP"
+                                      onClick={() => {
+                                        setOpenDropdownId(null);
+                                        setSignedFile(null);
+                                        setUploadModalDoc({ doc, type: "BAPP" });
+                                      }}
+                                      className="p-1.5 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg text-xs font-semibold transition cursor-pointer flex items-center gap-1"
+                                      title="Upload File BAPP Bertanda Tangan Basah (PDF)"
                                     >
-                                      <Download className="h-3 w-3" />
-                                      <span className="text-[11px]">Unduh</span>
+                                      <Upload className="h-3 w-3" />
+                                      <span className="text-[11px]">Upload</span>
                                     </button>
                                   )}
                                   {doc.bapp_generated && canEditOfficialDocs && (
@@ -807,8 +823,11 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
 
                                 <div className="my-1 border-t border-slate-100" />
 
-                                {/* Tombol Kirim ke Biro 01: Muncul jika BAST, BAP, BAPP sudah di-generate dan status dokumen draft atau ditolak */}
+                                {/* Tombol Kirim ke Biro 01: Muncul jika BAST, BAP, BAPP sudah di-generate DAN sudah di-upload semua */}
                                 {allThreeGenerated &&
+                                  Boolean((doc as any).bast_signed_file) &&
+                                  Boolean((doc as any).bap_signed_file) &&
+                                  Boolean((doc as any).bapp_signed_file) &&
                                   (doc.status === "draft" ||
                                     doc.status === "dikembalikan" ||
                                     doc.status === "ditolak" ||
@@ -923,6 +942,103 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
           if (onRefresh) onRefresh();
         }}
       />
+      {/* Modal Upload File PDF Bertanda Tangan Basah */}
+      {uploadModalDoc && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+          <div className="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+              <div>
+                <h3 className="text-sm font-extrabold text-slate-900">
+                  Upload {uploadModalDoc.type} Bertanda Tangan Basah
+                </h3>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  {uploadModalDoc.doc.nomor_surat}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setUploadModalDoc(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="p-5 space-y-4">
+              <div className="border-2 border-dashed border-slate-200 rounded-xl p-5 text-center hover:border-blue-400 transition">
+                <Upload className="h-7 w-7 text-blue-500 mx-auto mb-2" />
+                <p className="text-xs font-bold text-slate-700 mb-1">
+                  Pilih file PDF (Maksimal 10 MB)
+                </p>
+                <p className="text-[11px] text-slate-400 mb-3">
+                  Untuk memperbarui dokumen {uploadModalDoc.type} yang sudah ditandatangani basah
+                </p>
+                <input
+                  type="file"
+                  accept="application/pdf,.pdf"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0] || null;
+                    if (file) {
+                      if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
+                        onShowToast?.("error", "Format Tidak Valid", "Hanya file PDF yang diperbolehkan.");
+                        e.target.value = "";
+                        return;
+                      }
+                      if (file.size > 10 * 1024 * 1024) {
+                        onShowToast?.("error", "Ukuran Terlalu Besar", "Ukuran file maksimal adalah 10 MB.");
+                        e.target.value = "";
+                        return;
+                      }
+                    }
+                    setSignedFile(file);
+                  }}
+                  className="text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-blue-50 file:text-blue-600 hover:file:bg-blue-100 cursor-pointer"
+                />
+                {signedFile && (
+                  <p className="text-[11px] text-emerald-600 font-semibold mt-2">
+                    Terpilih: {signedFile.name} ({(signedFile.size / 1024 / 1024).toFixed(2)} MB)
+                  </p>
+                )}
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2 px-5 py-3.5 bg-slate-50 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setUploadModalDoc(null)}
+                className="px-3.5 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-200/70 transition cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={!signedFile || uploadingSigned}
+                onClick={async () => {
+                  if (!signedFile || !uploadModalDoc) return;
+                  try {
+                    setUploadingSigned(true);
+                    const res = await sipanduApi.uploadSignedOfficialDoc(
+                      uploadModalDoc.doc.id,
+                      uploadModalDoc.type,
+                      signedFile
+                    );
+                    if (!res.success) throw new Error(res.message);
+                    onShowToast?.("success", "Upload Berhasil", `File ${uploadModalDoc.type} bertanda tangan basah berhasil disimpan.`);
+                    setUploadModalDoc(null);
+                    setSignedFile(null);
+                    fetchDocumentsFromApi();
+                  } catch (err: any) {
+                    onShowToast?.("error", "Gagal Upload", err.message || "Terjadi kesalahan saat mengunggah file.");
+                  } finally {
+                    setUploadingSigned(false);
+                  }
+                }}
+                className="px-4 py-2 rounded-xl text-xs font-bold bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition cursor-pointer"
+              >
+                {uploadingSigned ? "Mengunggah..." : "Simpan File"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
