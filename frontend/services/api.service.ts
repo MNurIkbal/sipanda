@@ -116,6 +116,8 @@ export const sipanduApi = {
     if (params?.page) query.append("page", params.page.toString());
     if (params?.limit) query.append("limit", params.limit.toString());
     if (params?.user_role) query.append("user_role", params.user_role);
+    if (params?.ppk_id) query.append("ppk_id", String(params.ppk_id));
+    if (params?.verifikator_id) query.append("verifikator_id", String(params.verifikator_id));
 
     const res = await fetch(`${API_BASE}/documents?${query.toString()}`);
     return res.json();

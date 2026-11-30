@@ -950,6 +950,9 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
     setFormErrors({});
 
     const formData = new FormData();
+    if (currentUser?.id) {
+      formData.append("created_by_id", String(currentUser.id));
+    }
     formData.append("sumber_anggaran", sumberAnggaran.trim());
     if (verifikatorId) {
       formData.append("verifikator_id", verifikatorId);
