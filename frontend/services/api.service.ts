@@ -104,6 +104,7 @@ export const sipanduApi = {
     limit?: number;
     user_role?: string;
     ppk_id?: number;
+    verifikator_id?: number;
   }) => {
     const query = new URLSearchParams();
     if (params?.status && params.status !== "ALL") query.append("status", params.status);

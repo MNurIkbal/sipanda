@@ -594,7 +594,8 @@ class VeriTextService {
             }
           } else if (isScannedImageOnly && (/\.pdf$/i.test(originalFilename) || mimeType === 'application/pdf')) {
             try {
-              const { PDFDocument, PDFName, PDFRawStream } = require('pdf-lib');
+              const { PDFDocument, PDFName, PDFRawStream, PDFArray } = require('pdf-lib');
+              const zlib = require('zlib');
               if (Tesseract) {
                 const pdfDoc = await PDFDocument.load(fileBuffer, { ignoreEncryption: true });
                 const ocrTexts = [];
@@ -603,13 +604,37 @@ class VeriTextService {
                   if (imgCount >= 3) break;
                   if (obj instanceof PDFRawStream) {
                     const subtype = obj.dict.get(PDFName.of('Subtype'));
-                    const filter = obj.dict.get(PDFName.of('Filter'));
-                    if (subtype === PDFName.of('Image') && filter === PDFName.of('DCTDecode')) {
-                      imgCount++;
-                      let imgBuf = Buffer.from(obj.contents);
+                    if (subtype !== PDFName.of('Image')) continue;
+                    let filter = obj.dict.get(PDFName.of('Filter'));
+                    if (filter instanceof PDFArray && filter.size() > 0) {
+                      filter = filter.get(0);
+                    }
+                    let imgBuf = null;
+                    if (filter === PDFName.of('DCTDecode')) {
+                      imgBuf = Buffer.from(obj.contents);
                       if (sharp) {
                         imgBuf = await sharp(imgBuf).resize({ width: 2200 }).grayscale().toBuffer();
                       }
+                    } else if (filter === PDFName.of('FlateDecode') && sharp) {
+                      const width = obj.dict.get(PDFName.of('Width'))?.numberValue;
+                      const height = obj.dict.get(PDFName.of('Height'))?.numberValue;
+                      const colorSpace = obj.dict.get(PDFName.of('ColorSpace'));
+                      const channels = colorSpace === PDFName.of('DeviceGray') ? 1 : colorSpace === PDFName.of('DeviceCMYK') ? 4 : 3;
+                      if (width && height) {
+                        const rawPixels = zlib.inflateSync(Buffer.from(obj.contents));
+                        if (rawPixels.length >= width * height * channels) {
+                          imgBuf = await sharp(rawPixels.subarray(0, width * height * channels), {
+                            raw: { width, height, channels },
+                          })
+                            .resize({ width: 2200 })
+                            .grayscale()
+                            .png()
+                            .toBuffer();
+                        }
+                      }
+                    }
+                    if (imgBuf) {
+                      imgCount++;
                       const ocrResult = await Tesseract.recognize(imgBuf, 'ind+eng');
                       if (ocrResult?.data?.text && ocrResult.data.text.trim().length > 20) {
                         ocrTexts.push(ocrResult.data.text.trim());

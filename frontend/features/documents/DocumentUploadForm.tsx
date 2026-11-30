@@ -112,6 +112,10 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
   // Opsi Kategori & Jenis Pembayaran yang aktif & disaring sesuai relasi
   const [availableKategoriOptions, setAvailableKategoriOptions] = useState<string[]>([]);
   const [availableJenisPembayaranOptions, setAvailableJenisPembayaranOptions] = useState<string[]>([]);
+  const [verifikatorId, setVerifikatorId] = useState<string>(
+    (initialData as any)?.verifikator_id ? String((initialData as any).verifikator_id) : ""
+  );
+  const [verifikatorOptions, setVerifikatorOptions] = useState<{ label: string; value: string }[]>([]);
 
   useEffect(() => {
     // Ambil data master unit
@@ -144,6 +148,17 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
         const activePembayaran = res.data.filter((item: any) => item.is_active !== false);
         setRawJenisPembayaranList(activePembayaran);
       }
+    }).catch(() => { });
+
+    // Ambil daftar user role biro_01 untuk Pilih Verifikator
+    sipanduApi.getUsers({ role: "biro_01", limit: 100 }).then((res) => {
+      const list = Array.isArray(res.data) ? res.data : res.data?.users || [];
+      setVerifikatorOptions(
+        list.map((u: any) => ({
+          label: u.name || u.email || `User #${u.id}`,
+          value: String(u.id),
+        }))
+      );
     }).catch(() => { });
   }, []);
 
@@ -795,8 +810,20 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
         }
         if (bestNomorDokumen) {
           handleUpdateDocField(docId, "nomor_dokumen", bestNomorDokumen);
+          if (supportingDocs[0]?.id === docId) {
+            setNomorSurat(bestNomorDokumen);
+            if (formErrors.nomor_surat) {
+              setFormErrors((prev) => ({ ...prev, nomor_surat: undefined }));
+            }
+          }
         } else if (meta.nomor_dokumen && !/^seri$/i.test(String(meta.nomor_dokumen).trim())) {
           handleUpdateDocField(docId, "nomor_dokumen", meta.nomor_dokumen);
+          if (supportingDocs[0]?.id === docId) {
+            setNomorSurat(String(meta.nomor_dokumen));
+            if (formErrors.nomor_surat) {
+              setFormErrors((prev) => ({ ...prev, nomor_surat: undefined }));
+            }
+          }
         }
         if (meta.tanggal_dokumen) {
           handleUpdateDocField(docId, "tanggal", meta.tanggal_dokumen);
@@ -913,6 +940,13 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
     setFormErrors({});
 
     const formData = new FormData();
+    if (verifikatorId) {
+      formData.append("verifikator_id", verifikatorId);
+      const selectedVerif = verifikatorOptions.find((v) => v.value === verifikatorId);
+      if (selectedVerif) {
+        formData.append("verifikator_name", selectedVerif.label);
+      }
+    }
     formData.append("nomor_surat", nomorSurat.trim());
     formData.append("jenis_dokumen", jenisDokumen.trim());
     formData.append("jenis_tagihan", jenisTagihan.trim());
@@ -1098,15 +1132,12 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
             </label>
             <input
               type="text"
-              placeholder="SP/001/KEU/2027"
+              readOnly
+              placeholder="Nomor Dokumen"
               value={nomorSurat}
-              onChange={(e) => {
-                setNomorSurat(e.target.value);
-                if (formErrors.nomor_surat) setFormErrors((prev) => ({ ...prev, nomor_surat: undefined }));
-              }}
-              className={`w-full px-3.5 py-2.5 rounded-xl border bg-white placeholder:text-slate-400 focus:outline-none focus:ring-1 font-medium transition ${formErrors.nomor_surat
-                ? "border-red-400 focus:border-red-500 focus:ring-red-400 bg-red-50/20"
-                : "border-slate-200/90 focus:border-blue-500 focus:ring-blue-500"
+              className={`w-full px-3.5 py-2.5 rounded-xl border bg-slate-100 text-slate-600 cursor-not-allowed placeholder:text-slate-400 focus:outline-none font-medium transition ${formErrors.nomor_surat
+                ? "border-red-400 bg-red-50/20"
+                : "border-slate-200/90"
                 }`}
             />
             {formErrors.nomor_surat && (
@@ -1133,6 +1164,13 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
               label: opt,
               value: opt,
             }))}
+            onSearch={(q) => {
+              sipanduApi.getMasterJenisDokumen({ search: q }).then((res) => {
+                if (res.success && res.data) {
+                  setJenisDokumenOptions(res.data.filter((i: any) => i.is_active !== false).map((i: any) => i.nama));
+                }
+              }).catch(() => { });
+            }}
             error={formErrors.jenis_dokumen}
           />
 
@@ -1158,6 +1196,13 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
               label: opt,
               value: opt,
             }))}
+            onSearch={(q) => {
+              sipanduApi.getMasterKategori({ search: q }).then((res) => {
+                if (res.success && res.data) {
+                  setRawKategoriList(res.data.filter((i: any) => i.is_active !== false));
+                }
+              }).catch(() => { });
+            }}
             error={formErrors.kategori_pengadaan}
             emptyMessage={
               !jenisDokumen
@@ -1188,6 +1233,13 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
               label: opt,
               value: opt,
             }))}
+            onSearch={(q) => {
+              sipanduApi.getMasterJenisPembayaran({ search: q }).then((res) => {
+                if (res.success && res.data) {
+                  setRawJenisPembayaranList(res.data.filter((i: any) => i.is_active !== false));
+                }
+              }).catch(() => { });
+            }}
             error={formErrors.jenis_tagihan}
             emptyMessage={
               !kategoriPengadaan
@@ -1262,6 +1314,29 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
                 {formErrors.tanggal_diterima}
               </p>
             )}
+          </div>
+
+          <div>
+            <SelectSearch
+              label="Pilih Verifikator"
+              placeholder="Pilih atau cari verifikator Biro 01..."
+              searchPlaceholder="Ketik nama verifikator..."
+              value={verifikatorId}
+              onChange={(val) => setVerifikatorId(val)}
+              options={verifikatorOptions}
+              onSearch={(q) => {
+                sipanduApi.getUsers({ role: "biro_01", search: q, limit: 100 }).then((res) => {
+                  const list = Array.isArray(res.data) ? res.data : res.data?.users || [];
+                  setVerifikatorOptions(
+                    list.map((u: any) => ({
+                      label: u.name || u.email || `User #${u.id}`,
+                      value: String(u.id),
+                    }))
+                  );
+                }).catch(() => { });
+              }}
+              emptyMessage="Tidak ada user Biro 01 ditemukan"
+            />
           </div>
 
           <div>

@@ -171,6 +171,7 @@ export const SipanduProvider: React.FC<{ children: ReactNode }> = ({ children })
         sipanduApi.getDocuments({
           user_role: currentUser?.role,
           ppk_id: currentUser?.role === "ppk" ? currentUser?.id : undefined,
+          verifikator_id: currentUser?.role === "biro_01" ? currentUser?.id : undefined,
         }),
         sipanduApi.getStats(),
         sipanduApi.getAuditTrail(),

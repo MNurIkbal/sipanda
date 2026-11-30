@@ -353,7 +353,7 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
     },
     {
       key: "review_awal",
-      label: "Review (Biro 01)",
+      label: "Review",
       date: reviewLog?.created_at
         ? formatDateTimeID(reviewLog.created_at)
         : document.status !== "draft" && document.status !== "submit_dokumen"

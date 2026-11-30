@@ -24,6 +24,7 @@ export interface SelectSearchProps {
   disabled?: boolean;
   className?: string;
   emptyMessage?: string;
+  onSearch?: (query: string) => void;
 }
 
 export const SelectSearch: React.FC<SelectSearchProps> = ({
@@ -38,9 +39,18 @@ export const SelectSearch: React.FC<SelectSearchProps> = ({
   disabled = false,
   className = "",
   emptyMessage = "Tidak ada opsi yang sesuai",
+  onSearch,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
+
+  useEffect(() => {
+    if (!isOpen || !onSearch) return;
+    const timer = setTimeout(() => {
+      onSearch(searchTerm);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchTerm, isOpen]);
   const [dropdownCoords, setDropdownCoords] = useState<{ top: number; left: number; width: number; placeAbove: boolean } | null>(null);
 
   const containerRef = useRef<HTMLDivElement>(null);

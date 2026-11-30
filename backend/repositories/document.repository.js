@@ -2,14 +2,20 @@ const PaymentDocument = require('../models/document.model');
 const db = require('../config/db');
 
 class DocumentRepository {
-  async findAll({ status, search, unit_kerja, jenis_dokumen, start_date, end_date, page, limit, user_role, ppk_id } = {}) {
+  async findAll({ status, search, unit_kerja, jenis_dokumen, start_date, end_date, page, limit, user_role, ppk_id, verifikator_id } = {}) {
     let baseWhere = `WHERE 1=1`;
     const params = [];
 
     // Filter khusus PPK: setiap PPK hanya bisa melihat dokumen miliknya sendiri (private)
     if (user_role === 'ppk' && ppk_id) {
       params.push(parseInt(ppk_id, 10));
-      baseWhere += ` AND d.ppk_id = $${params.length}`;
+      baseWhere += ` AND d.created_by_id = $${params.length}`;
+    }
+
+    // Filter khusus Biro 01: hanya melihat dokumen yang di-assign ke verifikator tersebut
+    if (user_role === 'biro_01' && verifikator_id) {
+      params.push(parseInt(verifikator_id, 10));
+      baseWhere += ` AND d.verifikator_id = $${params.length}`;
     }
 
     // Filter khusus Biro 01 & Delegate:
@@ -187,8 +193,8 @@ class DocumentRepository {
           ppk_name, unit_kerja, nilai_pembayaran, status,
           legend_status, legend_color, created_by_id,
           jenis_dokumen, jenis_tagihan, perihal, tanggal_dokumen, tanggal_diterima,
-          pihak_eksternal, keterangan
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+          pihak_eksternal, keterangan, verifikator_id, verifikator_name
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
         RETURNING *
       `;
 
@@ -211,6 +217,8 @@ class DocumentRepository {
         docData.tanggal_diterima || new Date(),
         docData.pihak_eksternal || '',
         docData.keterangan || '',
+        docData.verifikator_id ? parseInt(docData.verifikator_id, 10) : null,
+        docData.verifikator_name || null,
       ];
 
       const docRes = await client.query(docQuery, docValues);

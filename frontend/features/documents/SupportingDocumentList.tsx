@@ -135,6 +135,7 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
         limit,
         user_role: currentUser?.role,
         ppk_id: currentUser?.role === "ppk" ? currentUser?.id : undefined,
+        verifikator_id: currentUser?.role === "biro_01" ? currentUser?.id : undefined,
       });
 
       if (res.success && res.data) {
