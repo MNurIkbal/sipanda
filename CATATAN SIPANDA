@@ -15,3 +15,17 @@
 
 - delegate di buat oleh admin
     PPK dan biro 01 bisa melakukan menunjuk delegate
+
+
+- tolong perbaiki untuk membuat veritext agar lebih cepat veritext nya 
+- perbaiki untuk upload data 
+- fitur yang di buat jangan terlalu banyak
+- middleware yang di gunakan untuk key
+- pentest di lakukan aplikasi 
+- private untuk perbaiki untuk dokumen yang di akses
+- perbaiki untuk VM 5 
+- Mengisi formulir Pentest
+- Menggunakan SSO yang sudah ada
+- menggunakan login auth RBAC yang sudah di gunakan agar terpisah 
+- RBAC yang di gunakan jangan sampai keluar dari sistem out
+- Penambahan untuk membuat aplikasi yang sesuai dengan kemampuan user
