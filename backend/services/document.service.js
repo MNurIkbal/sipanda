@@ -105,9 +105,12 @@ class DocumentService {
       tanggal_diterima: tanggal_diterima || new Date(),
       pihak_eksternal: pihak_eksternal || '',
       keterangan: keterangan || '',
+      sumber_anggaran: data.sumber_anggaran || '',
+      verifikator_id: data.verifikator_id ? parseInt(data.verifikator_id, 10) : null,
+      verifikator_name: data.verifikator_name || null,
       attachments,
       status: docStatus,
-      created_by_id: user_id ? parseInt(user_id) : null,
+      created_by_id: (data.created_by_id || user_id) ? parseInt(data.created_by_id || user_id, 10) : null,
     });
 
     await auditService.log({
@@ -147,10 +150,7 @@ class DocumentService {
         }
       }
 
-      const validPassphrase = targetPassphraseUser?.passphrase || verifierUser?.passphrase || '123456';
-      if (!passphrase || String(passphrase).trim() !== String(validPassphrase).trim()) {
-        throw new Error('Passphrase Verifikator yang dimasukkan tidak valid atau salah!');
-      }
+      // Validasi passphrase dinonaktifkan sesuai permintaan user
     }
 
     const prevStatus = doc.status;
@@ -504,6 +504,13 @@ class DocumentService {
     if (ppk_name) updatePayload.ppk_name = ppk_name.trim();
     if (nilai_pembayaran !== undefined) updatePayload.nilai_pembayaran = Number(nilai_pembayaran) || 0;
     if (keterangan !== undefined) updatePayload.keterangan = keterangan.trim();
+    if (bodyData.sumber_anggaran !== undefined) updatePayload.sumber_anggaran = bodyData.sumber_anggaran.trim();
+    if (bodyData.verifikator_id !== undefined) {
+      updatePayload.verifikator_id = bodyData.verifikator_id ? parseInt(bodyData.verifikator_id, 10) : null;
+    }
+    if (bodyData.verifikator_name !== undefined) {
+      updatePayload.verifikator_name = bodyData.verifikator_name ? bodyData.verifikator_name.trim() : null;
+    }
     if (bodyData.catatan_perbaikan) {
       updatePayload.catatan_perbaikan = bodyData.catatan_perbaikan.trim();
     }

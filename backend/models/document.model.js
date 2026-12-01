@@ -28,6 +28,8 @@ class PaymentDocument {
     bap_signed_file = null,
     bapp_signed_file = null,
     sumber_anggaran = '',
+    verifikator_id = null,
+    verifikator_name = null,
     ppd_generated = false,
     official_docs_data = {},
     status = 'menunggu_verifikasi',
@@ -68,6 +70,8 @@ class PaymentDocument {
     this.bap_signed_file = bap_signed_file || null;
     this.bapp_signed_file = bapp_signed_file || null;
     this.sumber_anggaran = sumber_anggaran || '';
+    this.verifikator_id = verifikator_id || null;
+    this.verifikator_name = verifikator_name || null;
     this.ppd_generated = Boolean(ppd_generated);
     this.official_docs_data = official_docs_data || {};
     this.catatan_revisi = catatan_revisi;

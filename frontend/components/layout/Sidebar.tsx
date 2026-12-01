@@ -56,7 +56,15 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onMobileCl
       href: "/documents",
       label: "Daftar Dokumen",
       icon: FileText,
-      badge: documents.length,
+      badge: (() => {
+        const now = new Date();
+        const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+        const count = documents.filter((d) => {
+          const docDate = (d.tanggal_pengajuan || d.tanggal_dokumen || d.created_at || "").slice(0, 10);
+          return docDate === today;
+        }).length;
+        return count > 0 ? count : null;
+      })(),
       description: "Pencarian & tracking berkas",
       match: (path: string) => path === "/documents" || (path.startsWith("/documents/") && !path.startsWith("/documents/supporting")),
     },

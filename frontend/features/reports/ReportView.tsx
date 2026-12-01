@@ -63,7 +63,13 @@ export const ReportView: React.FC<ReportViewProps> = ({
     try {
       setLoading(true);
       // Ambil dokumen dengan limit besar untuk keperluan laporan & filter
-      const res = await sipanduApi.getDocuments({ limit: 1000, page: 1 });
+      const res = await sipanduApi.getDocuments({
+        limit: 1000,
+        page: 1,
+        user_role: currentUser?.role,
+        ppk_id: currentUser?.role === "ppk" ? currentUser?.id : undefined,
+        verifikator_id: currentUser?.role === "biro_01" ? currentUser?.id : undefined,
+      });
       if (res.success && res.data) {
         const docs = Array.isArray(res.data) ? res.data : res.data.documents || [];
         setDocuments(docs);
@@ -76,8 +82,10 @@ export const ReportView: React.FC<ReportViewProps> = ({
   };
 
   useEffect(() => {
-    fetchAllDocuments();
-  }, []);
+    if (currentUser) {
+      fetchAllDocuments();
+    }
+  }, [currentUser]);
 
   // Format Tanggal Indonesia
   const formatDateIndonesia = (dateStr?: string | null) => {

@@ -176,28 +176,6 @@ export const MonitoringDashboard: React.FC<MonitoringDashboardProps> = ({
               Pantau alur verifikasi kelengkapan berkas pengajuan pembayaran, status persetujuan Biro 01, serta realisasi pencairan anggaran secara real-time dan terintegrasi.
             </p>
 
-            {/* Quick Action Buttons */}
-            <div className="pt-2 flex flex-wrap items-center gap-3">
-              {currentUser?.role !== "biro_01" && currentUser?.role !== "delegate" && (
-                <button
-                  type="button"
-                  onClick={onNavigateToUpload}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-700 text-white font-bold text-xs shadow-lg shadow-blue-500/25 border border-white/15 transition-all hover:-translate-y-0.5 cursor-pointer"
-                >
-                  <Plus className="h-4 w-4" />
-                  <span>Input Pengajuan Baru</span>
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={onNavigateToDocuments}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 backdrop-blur-md text-white font-bold text-xs border border-white/15 transition-all hover:-translate-y-0.5 cursor-pointer"
-              >
-                <FolderOpen className="h-4 w-4 text-cyan-300" />
-                <span>Kelola Daftar Dokumen</span>
-                <ArrowUpRight className="h-3.5 w-3.5 text-slate-300" />
-              </button>
-            </div>
           </div>
 
           {/* Right Highlight Financial & Completion Box */}

@@ -570,6 +570,42 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
                   </div>
 
                   {/* Row 5 */}
+                  <div>
+                    <span className="text-[11px] font-semibold text-slate-400 tracking-wider uppercase block mb-1">
+                      NOMOR SURAT / NOMOR DOKUMEN
+                    </span>
+                    <span className="font-semibold text-slate-800 text-sm">
+                      {document.nomor_surat || "-"}
+                    </span>
+                  </div>
+
+                  <div>
+                    <span className="text-[11px] font-semibold text-slate-400 tracking-wider uppercase block mb-1">
+                      JENIS DOKUMEN
+                    </span>
+                    <span className="font-semibold text-slate-800 text-sm">
+                      {document.jenis_dokumen || "-"}
+                    </span>
+                  </div>
+
+                  <div>
+                    <span className="text-[11px] font-semibold text-slate-400 tracking-wider uppercase block mb-1">
+                      VERIFIKATOR
+                    </span>
+                    <span className="font-semibold text-slate-800 text-sm">
+                      {(document as any).verifikator_name || "-"}
+                    </span>
+                  </div>
+
+                  <div>
+                    <span className="text-[11px] font-semibold text-slate-400 tracking-wider uppercase block mb-1">
+                      SUMBER ANGGARAN
+                    </span>
+                    <span className="font-semibold text-slate-800 text-sm">
+                      {(document as any).sumber_anggaran || "-"}
+                    </span>
+                  </div>
+
                   <div className="md:col-span-2">
                     <span className="text-[11px] font-semibold text-slate-400 tracking-wider uppercase block mb-1">
                       KETERANGAN

@@ -50,7 +50,8 @@ class VeriTextService {
     const dynamicParams = {};
     if (!text) return dynamicParams;
 
-    const lines = text.split(/[\r\n]+/);
+    const normalized = text.replace(/\r?\n\s*:\s*/g, ': ');
+    const lines = normalized.split(/[\r\n]+/);
     for (const rawLine of lines) {
       const line = rawLine.trim();
       if (!line) continue;
@@ -564,11 +565,13 @@ class VeriTextService {
           Authorization: `Bearer ${this.token}`,
         },
         body: formData,
-        signal: AbortSignal.timeout(60000),
+        signal: AbortSignal.timeout(300000),
       });      
 
       if (response.ok) {
         const json = await response.json();
+        console.log(json);
+        
         if (json.success && json.extraction) {
           let rawText = json.extraction.extracted_text || json.extraction.raw_markdown || '';
 
@@ -652,6 +655,13 @@ class VeriTextService {
           }
 
           const meta = this.extractMetadataFromText(rawText, originalFilename, docxStructuredParams);
+          if (json.extraction.content?.key_values && typeof json.extraction.content.key_values === 'object') {
+            Object.entries(json.extraction.content.key_values).forEach(([k, v]) => {
+              if (v !== undefined && v !== null && String(v).trim() && !meta.params[k]) {
+                meta.params[k] = String(v).trim();
+              }
+            });
+          }
           return {
             success: true,
             source: 'veritext_api',

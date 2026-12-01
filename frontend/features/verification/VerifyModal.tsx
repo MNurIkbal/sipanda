@@ -104,22 +104,19 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
           targetKategoriNames = [docKategori];
         }
 
-        // 3. Ambil seluruh jenis_dokumen dari kategori-kategori terkait
+        // 3. Ambil dari Master Data Kategori yang berelasi dengan jenis_dokumen yang dipilih di Daftar Dokumen
         const docNameSet = new Set<string>();
-        targetKategoriNames.forEach((targetKat) => {
-          const matchKat = kategoriList.find(
-            (k) =>
-              k.nama.toLowerCase().trim() === targetKat.toLowerCase() ||
-              targetKat.toLowerCase().includes(k.nama.toLowerCase().trim())
-          );
-          if (matchKat && matchKat.jenis_dokumen) {
-            matchKat.jenis_dokumen
-              .split(",")
-              .map((d: string) => d.trim())
-              .filter(Boolean)
-              .forEach((d: string) => docNameSet.add(d));
-          }
-        });
+        const selectedJenisDokumen = (currentDoc.jenis_dokumen || "").toLowerCase().trim();
+        if (selectedJenisDokumen) {
+          kategoriList.forEach((k) => {
+            if (k.jenis_dokumen) {
+              const docs = k.jenis_dokumen.split(",").map((d: string) => d.trim().toLowerCase());
+              if (docs.includes(selectedJenisDokumen)) {
+                docNameSet.add(k.nama);
+              }
+            }
+          });
+        }
 
         // 4. Fallback default dokumen jika set kosong
         if (docNameSet.size === 0) {
@@ -204,18 +201,13 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
   const [stageNote, setStageNote] = useState<string>("");
 
   // Submit Verifikasi Awal (Setujui / Kembalikan)
-  const handleInitialClick = () => {
+  const handleInitialClick = async () => {
     setFieldError(null);
-    setPassphrase(""); // Kosongkan passphrase agar verifikator memasukkan secara manual
-    setShowPassphraseModal(true);
+    await executeVerification("VERIFIED");
   };
 
   const executeVerification = async (passphraseToUse: string) => {
-    const enteredPassphrase = (passphraseToUse || passphrase || "").trim();
-    if (!enteredPassphrase) {
-      setFieldError("Passphrase Biro 01 wajib diisi!");
-      return;
-    }
+    const enteredPassphrase = (passphraseToUse || passphrase || "VERIFIED").trim();
 
     const uncheckeds = requiredDocs.filter((d) => !checkedDocs[d]);
     let autoRejectMsg = "";
@@ -466,49 +458,8 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
                           />
                           <span>Check All</span>
                         </button>
-                        <span
-                          className={`text-[11px] px-2.5 py-0.5 rounded-full font-bold flex items-center gap-1 ${
-                            verifyAction === "approve"
-                              ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
-                              : "bg-rose-100 text-rose-800 border border-rose-300"
-                          }`}
-                        >
-                          {verifyAction === "approve" ? (
-                            <>
-                              <Check className="h-3 w-3" /> Berkas Lengkap (Disetujui)
-                            </>
-                          ) : (
-                            <>
-                              <AlertTriangle className="h-3 w-3" /> Berkas Kurang (Otomatis Ditolak)
-                            </>
-                          )}
-                        </span>
                       </>
                     )}
-                  </div>
-                </div>
-
-                {/* Badge Relasi */}
-                <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-600 bg-white p-2.5 rounded-lg border border-slate-200">
-                  <div className="flex items-center gap-1">
-                    <span className="font-semibold text-slate-400">Jenis Tagihan:</span>
-                    <span className="font-bold text-slate-800 bg-slate-100 px-2 py-0.5 rounded">
-                      {matchedTagihan || currentDoc.jenis_tagihan || "-"}
-                    </span>
-                  </div>
-                  <ArrowRight className="h-3 w-3 text-slate-400" />
-                  <div className="flex items-center gap-1">
-                    <span className="font-semibold text-slate-400">Kategori:</span>
-                    <span className="font-bold text-slate-800 bg-slate-100 px-2 py-0.5 rounded">
-                      {matchedKategori || currentDoc.kategori || "-"}
-                    </span>
-                  </div>
-                  <ArrowRight className="h-3 w-3 text-slate-400" />
-                  <div className="flex items-center gap-1">
-                    <span className="font-semibold text-slate-400">Total Wajib:</span>
-                    <span className="font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200">
-                      {requiredDocs.length} Jenis Dokumen
-                    </span>
                   </div>
                 </div>
 
@@ -572,11 +523,6 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
                     )}
                   </span>
                 </div>
-                <span className="text-[11px] text-slate-500 italic">
-                  {verifyAction === "approve"
-                    ? "Passphrase verifikasi akan diminta saat klik tombol Simpan."
-                    : "Lengkapi alasan penolakan di bawah ini."}
-                </span>
               </div>
 
               <div>
