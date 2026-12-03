@@ -4,7 +4,7 @@ require('dotenv').config({ path: path.join(__dirname, '.env') });
 
 // PostgreSQL Connection Pool
 const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
+  // connectionString: process.env.DATABASE_URL,
   // fallback individual parameters
   host: process.env.DB_HOST || 'localhost',
   port: process.env.DB_PORT || 5432,
