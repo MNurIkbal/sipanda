@@ -142,12 +142,7 @@ class UserService {
 
     const existingEmail = await userRepository.findByEmail(userData.email);
     if (existingEmail) {
-      throw new Error(`Email "${userData.email}" sudah terdaftar di sistem! Silakan gunakan email lain.`);
-    }
-
-    const existingName = await userRepository.findByName(userData.full_name);
-    if (existingName) {
-      throw new Error(`Nama pengguna "${userData.full_name}" sudah terdaftar di sistem! Silakan gunakan nama lengkap lain.`);
+      throw new Error('Akun ini sudah pernah terdaftar!');
     }
 
     let delegate_for_user_id = null;
@@ -186,7 +181,7 @@ class UserService {
 
       const existing = await userRepository.findByEmail(userData.email);
       if (existing && existing.id !== parseInt(id, 10)) {
-        throw new Error(`Email "${userData.email}" sudah digunakan oleh pengguna lain!`);
+        throw new Error('Akun ini sudah pernah terdaftar!');
       }
     }
 
