@@ -17,6 +17,7 @@ import {
 import { PaymentDocument } from "@/types/sipandu.types";
 import { verifyDocumentSchema } from "@/schemas/document.schema";
 import { sipanduApi } from "@/services/api.service";
+import { getOfficialDocHtml } from "@/lib/officialDocPdf";
 
 interface VerifyModalProps {
   document: PaymentDocument;
@@ -55,6 +56,9 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
   const [verifyAction, setVerifyAction] = useState<"approve" | "reject">("approve");
   const [activeModalTab, setActiveModalTab] = useState<"verify" | "detail">("verify");
   const [selectedDetailAttIdx, setSelectedDetailAttIdx] = useState(0);
+  const [selectedOfficialType, setSelectedOfficialType] = useState<"BAST" | "BAP" | "BAPP" | null>(null);
+  const [officialPreviewHtml, setOfficialPreviewHtml] = useState<string>("");
+  const [officialPreviewPdfUrl, setOfficialPreviewPdfUrl] = useState<string>("");
   const [verifyMessage, setVerifyMessage] = useState("");
   const [passphrase, setPassphrase] = useState("");
   const [showPassphraseModal, setShowPassphraseModal] = useState(false);
@@ -145,10 +149,26 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
           setMatchedTagihan(foundTagihanName || docJenisTagihan || "-");
           setMatchedKategori(targetKategoriNames.join(", ") || docKategori || "-");
 
-          // Inisialisasi checklist: semua tercentang secara default (Disetujui)
+          // Inisialisasi checklist: otomatis centang dokumen yang sudah dikirim/diupload
           const initialChecks: Record<string, boolean> = {};
           docList.forEach((d) => {
-            initialChecks[d] = true;
+            const docLower = d.toLowerCase();
+            const isAttSent = (currentDoc.attachments || []).some((att: any) => {
+              const dt = (att.document_type || "").toLowerCase();
+              const fn = (att.file_name || "").toLowerCase();
+              return (
+                (dt && (docLower.includes(dt) || dt.includes(docLower))) ||
+                (docLower.includes("sppbj") && (dt.includes("sppbj") || fn.includes("sppbj"))) ||
+                (docLower.includes("invoice") && (dt.includes("invoice") || fn.includes("invoice"))) ||
+                (docLower.includes("faktur") && (dt.includes("faktur") || fn.includes("faktur"))) ||
+                (docLower.includes("kuitansi") && (dt.includes("kuitansi") || dt.includes("kwitansi") || fn.includes("kuitansi") || fn.includes("kwitansi")))
+              );
+            });
+            const isOfficialSent =
+              (docLower.includes("bast") && Boolean(currentDoc.bast_generated)) ||
+              ((docLower.includes("bap") && !docLower.includes("bapp")) && Boolean(currentDoc.bap_generated)) ||
+              (docLower.includes("bapp") && Boolean(currentDoc.bapp_generated));
+            initialChecks[d] = isAttSent || isOfficialSent;
           });
           setCheckedDocs(initialChecks);
           setVerifyAction("approve");
@@ -439,7 +459,7 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
                   : "border-transparent text-slate-500 hover:text-slate-800"
               }`}
             >
-              Detail Dokumen ({(currentDoc.attachments || []).length} Berkas)
+              Detail Dokumen ({(currentDoc.attachments || []).length + (currentDoc.bast_generated ? 1 : 0) + (currentDoc.bap_generated ? 1 : 0) + (currentDoc.bapp_generated ? 1 : 0)} Berkas)
             </button>
           </div>
 
@@ -453,21 +473,90 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
                   (currentDoc.attachments || []).map((att: any, idx: number) => (
                     <div
                       key={att.id || idx}
-                      onClick={() => setSelectedDetailAttIdx(idx)}
+                      onClick={() => {
+                        setSelectedOfficialType(null);
+                        setSelectedDetailAttIdx(idx);
+                      }}
                       className={`p-3 rounded-xl border text-xs cursor-pointer transition ${
-                        selectedDetailAttIdx === idx
+                        selectedOfficialType === null && selectedDetailAttIdx === idx
                           ? "bg-blue-50/70 border-blue-500 ring-1 ring-blue-500/30"
                           : "bg-white border-slate-200 hover:border-blue-300"
                       }`}
                     >
-                      <p className="font-bold text-slate-800 truncate">{att.document_type || att.file_name}</p>
+                      <p className="font-bold text-slate-800 truncate">
+                        {/sppbj/i.test(att.file_name || "")
+                          ? "Surat Penunjukan Penyedia Barang/Jasa (SPPBJ)"
+                          : att.document_type || att.file_name}
+                      </p>
                       <p className="text-[11px] text-slate-500 truncate mt-0.5">{att.file_name}</p>
                     </div>
                   ))
                 )}
+
+                {(currentDoc.bast_generated || currentDoc.bap_generated || currentDoc.bapp_generated) && (
+                  <div className="pt-3 mt-2 border-t border-slate-200 space-y-2">
+                    <h4 className="font-bold text-slate-800 text-xs">Berkas Resmi (BAST, BAP, BAPP)</h4>
+                    {(
+                      [
+                        { type: "BAST" as const, label: "Berita Acara Serah Terima (BAST)", generated: Boolean(currentDoc.bast_generated), data: (currentDoc as any).bast_data || {} },
+                        { type: "BAP" as const, label: "Berita Acara Pembayaran (BAP)", generated: Boolean(currentDoc.bap_generated), data: (currentDoc as any).bap_data || {} },
+                        { type: "BAPP" as const, label: "Berita Acara Penyelesaian Pekerjaan (BAPP)", generated: Boolean(currentDoc.bapp_generated), data: (currentDoc as any).bapp_data || {} },
+                      ] as const
+                    )
+                      .filter((o) => o.generated)
+                      .map((official) => (
+                        <div
+                          key={official.type}
+                          onClick={async () => {
+                            setSelectedOfficialType(official.type);
+                            const signedPath =
+                              official.type === "BAST"
+                                ? (currentDoc as any).bast_signed_file
+                                : official.type === "BAP"
+                                ? (currentDoc as any).bap_signed_file
+                                : (currentDoc as any).bapp_signed_file;
+                            if (signedPath) {
+                              setOfficialPreviewPdfUrl(`${process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:5000"}${signedPath}`);
+                              setOfficialPreviewHtml("");
+                            } else {
+                              setOfficialPreviewPdfUrl("");
+                              const html = await getOfficialDocHtml(currentDoc, official.type, official.data);
+                              setOfficialPreviewHtml(
+                                html
+                                  .replace(/<script[\s\S]*?<\/script>/gi, "")
+                                  .replace(/<body([^>]*)>/i, '<body$1 style="padding:28px 36px;box-sizing:border-box;">')
+                              );
+                            }
+                          }}
+                          className={`p-3 rounded-xl border text-xs cursor-pointer transition ${
+                            selectedOfficialType === official.type
+                              ? "bg-blue-50/70 border-blue-500 ring-1 ring-blue-500/30"
+                              : "bg-white border-slate-200 hover:border-blue-300"
+                          }`}
+                        >
+                          <p className="font-bold text-slate-800 truncate">{official.label}</p>
+                          <p className="text-[11px] text-emerald-600 font-semibold mt-0.5">Dokumen resmi tersedia</p>
+                        </div>
+                      ))}
+                  </div>
+                )}
               </div>
               <div className="lg:col-span-8">
-                {(() => {
+                {selectedOfficialType !== null ? (
+                  <div className="rounded-xl bg-slate-800 border border-slate-700 overflow-hidden flex flex-col h-[560px]">
+                    <div className="px-3.5 py-2 bg-slate-900 text-slate-200 text-[11px] flex items-center justify-between">
+                      <span className="font-semibold truncate">{selectedOfficialType}.pdf</span>
+                      <span className="text-[10px] text-slate-400">1 / 1</span>
+                    </div>
+                    <div className="flex-1 p-4 overflow-hidden flex">
+                      {officialPreviewPdfUrl ? (
+                        <iframe src={officialPreviewPdfUrl} className="w-full h-full bg-white rounded-lg shadow-md border-0" title={selectedOfficialType} />
+                      ) : (
+                        <iframe srcDoc={officialPreviewHtml} className="w-full h-full bg-white rounded-lg shadow-md border-0" title={selectedOfficialType} />
+                      )}
+                    </div>
+                  </div>
+                ) : (() => {
                   const att = (currentDoc.attachments || [])[selectedDetailAttIdx];
                   if (!att?.file_path) {
                     return (
