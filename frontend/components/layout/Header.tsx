@@ -417,18 +417,6 @@ export const Header: React.FC<HeaderProps> = ({
                       type="button"
                       onClick={() => {
                         setShowProfileMenu(false);
-                        setShowPasswordModal(true);
-                      }}
-                      className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left text-xs font-bold text-slate-700 hover:bg-slate-100/80 hover:text-blue-600 transition cursor-pointer"
-                    >
-                      <KeyRound className="h-4 w-4 text-slate-400" />
-                      <span>Ganti Password</span>
-                    </button>
-                    <div className="my-1 border-t border-slate-100" />
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowProfileMenu(false);
                         onLogout();
                       }}
                       className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left text-xs font-bold text-rose-600 hover:bg-rose-50 transition cursor-pointer"
@@ -443,7 +431,7 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
       </header>
-      {showPasswordModal && (
+      {false && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-fade-in">
           <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 border border-slate-200/90 animate-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">

@@ -102,7 +102,7 @@ export const GenerateOfficialDocModal: React.FC<GenerateOfficialDocModalProps> =
 
   // Signatures
   const [ttdKiriJabatan1, setTtdKiriJabatan1] = useState("Kepala Badan Intelijen Negara");
-  const [ttdKiriJabatan2, setTtdKiriJabatan2] = useState("Pejabat Pembuat Komitmen");
+  const [ttdKiriJabatan2, setTtdKiriJabatan2] = useState("");
   const [ttdKiriNama, setTtdKiriNama] = useState("");
 
   const [ttdKananInstansi, setTtdKananInstansi] = useState("");
@@ -199,6 +199,32 @@ export const GenerateOfficialDocModal: React.FC<GenerateOfficialDocModalProps> =
 
     const kwitansiParams = (kwitansiAtt?.params || kwitansiAtt?.metadata || {}) as Record<string, any>;
     const getKwitansiValue = (keys: string[]): string => getParamValue(kwitansiParams, keys);
+
+    // Cari lampiran SPPBJ untuk Nama Pekerjaan & Tanggal Pelaksanaan
+    const sppbjAtt = (currentDoc.attachments || []).find((att) => {
+      const docTypeLower = (att.document_type || "").toLowerCase();
+      const fileNameLower = (att.file_name || "").toLowerCase();
+      return docTypeLower.includes("sppbj") || fileNameLower.includes("sppbj") || docTypeLower.includes("penunjukan");
+    });
+    const sppbjParams = (sppbjAtt?.params || sppbjAtt?.metadata || {}) as Record<string, any>;
+    const getSppbjValue = (keys: string[]): string => getParamValue(sppbjParams, keys);
+    const rawDasarSppbj = getSppbjValue(["Dasar", "Hal", "Perihal", "Uraian Pekerjaan"]);
+    const pekerjaanMatch = rawDasarSppbj.match(/Pekerjaan\s+(.+?)\s+Nomor\b/i);
+    const sppbjNamaPekerjaan =
+      (pekerjaanMatch && pekerjaanMatch[1]?.trim()) ||
+      getSppbjValue(["Nama Pekerjaan", "Pekerjaan", "Hal", "Dasar", "Perihal", "Uraian Pekerjaan"]) ||
+      sppbjAtt?.uraian ||
+      "";
+    const sppbjTanggal =
+      getSppbjValue(["Tanggal", "Tanggal Dokumen"]) ||
+      (sppbjAtt?.tanggal_dokumen ? String(sppbjAtt.tanggal_dokumen).slice(0, 10) : "") ||
+      "";
+    const sppbjPerusahaan =
+      getSppbjValue(["Perusahaan / Pihak Eksternal", "Pihak Eksternal", "Perusahaan"]) ||
+      (sppbjAtt as any)?.pihak_eksternal ||
+      "";
+    const sppbjLokasi = sppbjTanggal.includes(",") ? sppbjTanggal.split(",")[0].trim() : "";
+    const sppbjDasar = getSppbjValue(["Dasar"]) || "";
 
     // Metadata dari Kuitansi
     const kwitansiPerusahaan =
@@ -319,7 +345,7 @@ export const GenerateOfficialDocModal: React.FC<GenerateOfficialDocModalProps> =
       setLokasiPekerjaan(savedData.lokasiPekerjaan || "Jakarta");
       setInstansiPenerima(savedData.instansiPenerima || "Badan Intelijen Negara");
       setTtdKiriJabatan1(savedData.ttdKiriJabatan1 || "Kepala Badan Intelijen Negara");
-      setTtdKiriJabatan2(savedData.ttdKiriJabatan2 || "Pejabat Pembuat Komitmen");
+      setTtdKiriJabatan2("");
       setPihak1Nama(savedData.pihak1Nama || savedData.ttdKiriNama || "");
       setTtdKiriNama(savedData.ttdKiriNama || savedData.pihak1Nama || "");
 
@@ -411,47 +437,51 @@ export const GenerateOfficialDocModal: React.FC<GenerateOfficialDocModalProps> =
         setPpdNipJabatanTtd("");
       } else if (type === "BAST") {
         setNomorDokumen("");
-        setNamaPekerjaan("");
+        setNamaPekerjaan(sppbjNamaPekerjaan);
         setBebanDipa("");
-        setTanggalPelaksanaan("");
+        setTanggalPelaksanaan(sppbjTanggal);
         setHari("");
         setTanggalTerbilang("");
         setBulanTerbilang("");
         setTahunTerbilang("");
-        setPihak1Nama("");
-        setPihak1Jabatan("");
-        setPihak1Alamat("");
+        setPihak1Nama(currentUser?.full_name || "");
+        setPihak1Jabatan(currentUser?.unit_kerja || "");
+        setPihak1Alamat("Jalan Seno Raya, RT.2/RW.4, Pejaten Timur, Ps. Minggu, Kota Jakarta Selatan");
         setPihak1AtasNama("");
         setPresentasePenyedia("");
         setBastPenyelesaianNomor("");
         setBastPeriodePekerjaan("");
         setBastPenyelesaianTanggal("");
-        setTtdKiriNama("");
+        setTtdKiriJabatan1(currentUser?.unit_kerja || "");
+        setTtdKiriJabatan2("");
+        setTtdKiriNama(currentUser?.full_name || "");
 
-        // Pihak 2 (Penyedia) & TTD Kanan diambil dari metadata invoice
-        setPihak2Nama(invoicePimpinan);
-        setPihak2Jabatan(invoiceJabatanPerusahaan);
-        setPihak2Alamat(invoiceAlamat);
-        setPihak2AtasNama(invoiceAtasNama);
-        setTtdKananInstansi(invoiceTtdKananInstansi);
-        setTtdKananJabatan(invoiceTtdKananJabatan);
-        setTtdKananNama(invoiceTtdKananNama);
+        // Pihak 2 (Penyedia) & TTD Kanan dikosongkan
+        setPihak2Nama("");
+        setPihak2Jabatan("");
+        setPihak2Alamat("");
+        setPihak2AtasNama("");
+        setTtdKananInstansi("");
+        setTtdKananJabatan("");
+        setTtdKananNama("");
       } else if (type === "BAP") {
         // Untuk form BAP (Berita Acara Pembayaran)
         // Kosongkan: Nomor Dokumen, Beban DIPA, Nama Pekerjaan (Tentang), Hari & Tanggal Pelaksanaan, Pihak 1: PPK, 3. Dasar Pembayaran & Rincian Pembayaran (BAP), Tanda Tangan Kiri (PPK)
         setNomorDokumen("");
-        setNamaPekerjaan("");
+        setNamaPekerjaan(sppbjNamaPekerjaan);
         setBebanDipa("");
-        setTanggalPelaksanaan("");
+        setTanggalPelaksanaan(sppbjTanggal);
         setHari("");
         setTanggalTerbilang("");
         setBulanTerbilang("");
         setTahunTerbilang("");
-        setPihak1Nama("");
-        setPihak1Jabatan("");
-        setPihak1Alamat("");
+        setPihak1Nama(currentUser?.full_name || "");
+        setPihak1Jabatan(currentUser?.unit_kerja || "");
+        setPihak1Alamat("Jalan Seno Raya, RT.2/RW.4, Pejaten Timur, Ps. Minggu, Kota Jakarta Selatan");
         setPihak1AtasNama("");
-        setTtdKiriNama("");
+        setTtdKiriJabatan1(currentUser?.unit_kerja || "");
+        setTtdKiriJabatan2("");
+        setTtdKiriNama(currentUser?.full_name || "");
 
         // 3. Dasar Pembayaran & Rincian Pembayaran (BAP) dikosongkan
         setBapDasarList(["", "", "", "", ""]);
@@ -467,44 +497,46 @@ export const GenerateOfficialDocModal: React.FC<GenerateOfficialDocModalProps> =
         setBapNilaiDibayarkan("");
         setBapTotalBapIni("");
 
-        // Pihak 2: Penyedia & Tanda Tangan Kanan (Penyedia) diambil dari metadata kwitansi (fallback invoice)
-        setPihak2Nama(kwitansiPimpinan || invoicePimpinan);
-        setPihak2Jabatan(kwitansiJabatanPerusahaan || invoiceJabatanPerusahaan);
-        setPihak2Alamat(kwitansiAlamat || invoiceAlamat);
-        setPihak2AtasNama(kwitansiAtasNama || invoiceAtasNama);
-        setTtdKananInstansi(kwitansiTtdKananInstansi || invoiceTtdKananInstansi);
-        setTtdKananJabatan(kwitansiTtdKananJabatan || invoiceTtdKananJabatan);
-        setTtdKananNama(kwitansiTtdKananNama || invoiceTtdKananNama);
+        // Pihak 2: Penyedia dikosongkan; Tanda Tangan Kanan (Penyedia) diambil dari metadata kwitansi (fallback invoice)
+        setPihak2Nama("");
+        setPihak2Jabatan("");
+        setPihak2Alamat("");
+        setPihak2AtasNama("");
+        setTtdKananInstansi("");
+        setTtdKananJabatan("");
+        setTtdKananNama("");
       } else {
         // Untuk form BAPP (Berita Acara Penyelesaian Pekerjaan)
         // Kosongkan: Nomor Dokumen, Beban DIPA, Nama Pekerjaan (Tentang), Hari & Tanggal Pelaksanaan, Pihak 1: PPK, 3. Dasar & Uraian Penyelesaian Pekerjaan, Tanda Tangan Kiri (PPK)
         setNomorDokumen("");
-        setNamaPekerjaan("");
+        setNamaPekerjaan(sppbjNamaPekerjaan);
         setBebanDipa("");
-        setTanggalPelaksanaan("");
+        setTanggalPelaksanaan(sppbjTanggal);
         setHari("");
         setTanggalTerbilang("");
         setBulanTerbilang("");
         setTahunTerbilang("");
-        setPihak1Nama("");
-        setPihak1Jabatan("");
-        setPihak1Alamat("");
+        setPihak1Nama(currentUser?.full_name || "");
+        setPihak1Jabatan(currentUser?.unit_kerja || "");
+        setPihak1Alamat("Jalan Seno Raya, RT.2/RW.4, Pejaten Timur, Ps. Minggu, Kota Jakarta Selatan");
         setPihak1AtasNama("");
-        setSuratPerjanjian("");
+        setSuratPerjanjian(sppbjDasar);
         setBuktiKerja("");
         setPresentasePenyedia("");
-        setLokasiPekerjaan("");
-        setInstansiPenerima("");
-        setTtdKiriNama("");
+        setLokasiPekerjaan(sppbjLokasi);
+        setInstansiPenerima(sppbjPerusahaan);
+        setTtdKiriJabatan1(currentUser?.unit_kerja || "");
+        setTtdKiriJabatan2("");
+        setTtdKiriNama(currentUser?.full_name || "");
 
-        // Pihak 2: Penyedia & Tanda Tangan Kanan (Penyedia) diambil dari metadata kwitansi (fallback invoice)
-        setPihak2Nama(kwitansiPimpinan || invoicePimpinan);
-        setPihak2Jabatan(kwitansiJabatanPerusahaan || invoiceJabatanPerusahaan);
-        setPihak2Alamat(kwitansiAlamat || invoiceAlamat);
-        setPihak2AtasNama(kwitansiAtasNama || invoiceAtasNama);
-        setTtdKananInstansi(kwitansiTtdKananInstansi || invoiceTtdKananInstansi);
-        setTtdKananJabatan(kwitansiTtdKananJabatan || invoiceTtdKananJabatan);
-        setTtdKananNama(kwitansiTtdKananNama || invoiceTtdKananNama);
+        // Pihak 2: Penyedia dikosongkan; Tanda Tangan Kanan (Penyedia) diambil dari metadata kwitansi (fallback invoice)
+        setPihak2Nama("");
+        setPihak2Jabatan("");
+        setPihak2Alamat("");
+        setPihak2AtasNama("");
+        setTtdKananInstansi("");
+        setTtdKananJabatan("");
+        setTtdKananNama("");
       }
       setIncludeMaterai(true);
     }
@@ -748,6 +780,9 @@ export const GenerateOfficialDocModal: React.FC<GenerateOfficialDocModalProps> =
   };
 
   if (!isOpen || !doc) return null;
+  if (typeof document !== "undefined") {
+    document.body.style.pointerEvents = "auto";
+  }
 
   const modalContent = (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-2 sm:p-4 md:p-6 bg-slate-950/85 backdrop-blur-md overflow-hidden animate-fade-in font-sans">
@@ -1308,7 +1343,7 @@ export const GenerateOfficialDocModal: React.FC<GenerateOfficialDocModalProps> =
               </div>
               <div className="md:col-span-2">
                 <label className="block font-bold text-slate-700 mb-1">
-                  Nama Pekerjaan (Tentang) <span className="text-red-500">*</span>
+                  Nama Pekerjaan <span className="text-red-500">*</span>
                 </label>
                 <textarea
                   rows={2}
@@ -1624,17 +1659,14 @@ export const GenerateOfficialDocModal: React.FC<GenerateOfficialDocModalProps> =
                     <label className="block font-bold text-slate-700 mb-1">
                       Tanggal Berita Acara Penyelesaian Pekerjaan (BAPP) <span className="text-red-500">*</span>
                     </label>
-                    <input
-                      type="text"
+                    <DatePicker
                       value={bastPenyelesaianTanggal}
-                      onChange={(e) => {
-                        setBastPenyelesaianTanggal(e.target.value);
+                      onChange={(dateStr) => {
+                        setBastPenyelesaianTanggal(dateStr);
                         if (errors.bastPenyelesaianTanggal) setErrors((prev) => ({ ...prev, bastPenyelesaianTanggal: "" }));
                       }}
-                      placeholder="Contoh: 29 November 2024"
-                      className={`w-full px-3 py-2 rounded-xl border bg-white font-medium ${
-                        errors.bastPenyelesaianTanggal ? "border-red-500 bg-red-50/20" : "border-slate-200"
-                      }`}
+                      placeholder="Pilih Tanggal BAPP..."
+                      hasError={Boolean(errors.bastPenyelesaianTanggal)}
                     />
                     {errors.bastPenyelesaianTanggal && <p className="text-[10px] text-red-500 mt-1 font-semibold">{errors.bastPenyelesaianTanggal}</p>}
                   </div>
@@ -2080,14 +2112,7 @@ export const GenerateOfficialDocModal: React.FC<GenerateOfficialDocModalProps> =
                   type="text"
                   value={ttdKiriJabatan1}
                   onChange={(e) => setTtdKiriJabatan1(e.target.value)}
-                  placeholder="Jabatan 1"
-                  className="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-white font-medium"
-                />
-                <input
-                  type="text"
-                  value={ttdKiriJabatan2}
-                  onChange={(e) => setTtdKiriJabatan2(e.target.value)}
-                  placeholder="Jabatan 2"
+                  placeholder="Jabatan"
                   className="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-white font-medium"
                 />
                 <input
@@ -2130,7 +2155,7 @@ export const GenerateOfficialDocModal: React.FC<GenerateOfficialDocModalProps> =
                     setTtdKananNama(e.target.value);
                     if (errors.ttdKananNama) setErrors((prev) => ({ ...prev, ttdKananNama: "" }));
                   }}
-                  placeholder={docType === "BAST" ? "Nama Terang Penyedia (Diambil dari Invoice)..." : "Nama Terang Penyedia (Diambil dari Kwitansi)..."}
+                  placeholder={docType === "BAST" ? "Nama Penyedia" : "Nama Penyedia "}
                   className={`w-full px-3 py-1.5 rounded-lg border bg-white font-bold ${
                     errors.ttdKananNama ? "border-red-500 bg-red-50/20" : "border-slate-200"
                   }`}

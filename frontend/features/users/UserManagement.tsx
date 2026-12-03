@@ -320,16 +320,6 @@ export const UserManagement: React.FC<UserManagementProps> = ({
             <RefreshCw className={`h-3.5 w-3.5 text-slate-500 ${loading ? "animate-spin text-blue-600" : ""}`} />
             <span>Refresh</span>
           </button>
-
-          {/* Tombol Tambah */}
-          <button
-            type="button"
-            onClick={handleOpenCreateModal}
-            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 px-4 py-2.5 text-xs font-bold text-white shadow-md shadow-blue-500/20 transition cursor-pointer"
-          >
-            <Plus className="h-4 w-4" />
-            Tambah
-          </button>
         </div>
       </div>
 
@@ -557,19 +547,6 @@ export const UserManagement: React.FC<UserManagementProps> = ({
                               </button>
 
                               {/* Tombol Hapus */}
-                              <button
-                                type="button"
-                                disabled={currentUser?.id === user.id}
-                                onClick={() => {
-                                  setOpenActionDropdownId(null);
-                                  setUserToDelete(user);
-                                }}
-                                className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs font-bold text-rose-600 hover:bg-rose-50 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                                title={currentUser?.id === user.id ? "Tidak dapat menghapus akun aktif sendiri" : undefined}
-                              >
-                                <Trash2 className="h-4 w-4 text-rose-600" />
-                                <span>Hapus</span>
-                              </button>
                             </div>
                           </>
                         )}
@@ -693,17 +670,10 @@ export const UserManagement: React.FC<UserManagementProps> = ({
                     </label>
                     <input
                       type="email"
+                      disabled
                       placeholder="nama@example.com"
                       value={form.email}
-                      onChange={(e) => {
-                        setForm({ ...form, email: e.target.value });
-                        if (fieldErrors.email) setFieldErrors({ ...fieldErrors, email: undefined });
-                      }}
-                      className={`w-full px-3.5 py-2.5 rounded-xl border font-medium transition ${
-                        fieldErrors.email
-                          ? "border-rose-400 bg-rose-50/30 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
-                          : "border-slate-200 focus:outline-none focus:border-blue-500"
-                      }`}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-100 text-slate-500 cursor-not-allowed font-medium transition"
                     />
                     {fieldErrors.email ? (
                       <p className="text-[11px] text-rose-600 font-semibold mt-1 flex items-center gap-1">
@@ -717,93 +687,6 @@ export const UserManagement: React.FC<UserManagementProps> = ({
                     )}
                   </div>
 
-                  <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <label className="block font-bold text-slate-700">
-                        {modalMode === "create" ? "Password Akun *" : "Password Baru (Kosongkan jika tidak diubah)"}
-                      </label>
-                      <button
-                        type="button"
-                        onClick={() => setShowPasswordText(!showPasswordText)}
-                        className="text-[11px] font-semibold text-blue-600 hover:text-blue-700 flex items-center gap-1 cursor-pointer"
-                      >
-                        {showPasswordText ? (
-                          <>
-                            <EyeOff className="h-3.5 w-3.5" /> Sembunyikan
-                          </>
-                        ) : (
-                          <>
-                            <Eye className="h-3.5 w-3.5" /> Lihat Password
-                          </>
-                        )}
-                      </button>
-                    </div>
-
-                    <div className="relative">
-                      <input
-                        type={showPasswordText ? "text" : "password"}
-                        placeholder={modalMode === "create" ? "Masukkan minimal 8 karakter..." : "Masukkan password baru jika ingin mengubah..."}
-                        value={form.password}
-                        onChange={(e) => {
-                          setForm({ ...form, password: e.target.value });
-                          if (fieldErrors.password) setFieldErrors({ ...fieldErrors, password: undefined });
-                        }}
-                        className={`w-full px-3.5 py-2.5 rounded-xl border font-medium transition ${
-                          fieldErrors.password
-                            ? "border-rose-400 bg-rose-50/30 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
-                            : "border-slate-200 focus:outline-none focus:border-blue-500"
-                        }`}
-                      />
-                    </div>
-                    {fieldErrors.password && (
-                      <p className="text-[11px] text-rose-600 font-semibold mt-1 flex items-center gap-1">
-                        <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                        {fieldErrors.password}
-                      </p>
-                    )}
-
-                    {/* REVIEW REAL-TIME PASSWORD SECURITY DI BAWAH INPUT */}
-                    {(modalMode === "create" || form.password.length > 0) && (
-                      <div className="mt-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
-                        <div className="text-[11px] font-extrabold text-slate-700 flex items-center justify-between">
-                          <span>Evaluasi Kekuatan Password:</span>
-                          <span
-                            className={`px-2 py-0.5 rounded text-[10px] font-black ${
-                              passwordCriteria.minLen && passwordCriteria.hasUpper && passwordCriteria.hasLower
-                                ? "bg-emerald-100 text-emerald-800"
-                                : "bg-amber-100 text-amber-800"
-                            }`}
-                          >
-                            {passwordCriteria.minLen && passwordCriteria.hasUpper && passwordCriteria.hasLower
-                              ? "Kuat & Memenuhi Syarat"
-                              : "Belum Memenuhi Syarat"}
-                          </span>
-                        </div>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
-                          <div className={`flex items-center gap-1.5 ${passwordCriteria.minLen ? "text-emerald-700 font-bold" : "text-slate-400"}`}>
-                            <CheckCircle2 className={`h-3.5 w-3.5 ${passwordCriteria.minLen ? "text-emerald-600" : "text-slate-300"}`} />
-                            <span>Minimal 8 Karakter ({form.password.length}/8)</span>
-                          </div>
-
-                          <div className={`flex items-center gap-1.5 ${passwordCriteria.hasUpper ? "text-emerald-700 font-bold" : "text-slate-400"}`}>
-                            <CheckCircle2 className={`h-3.5 w-3.5 ${passwordCriteria.hasUpper ? "text-emerald-600" : "text-slate-300"}`} />
-                            <span>Memuat Huruf Besar (A-Z)</span>
-                          </div>
-
-                          <div className={`flex items-center gap-1.5 ${passwordCriteria.hasLower ? "text-emerald-700 font-bold" : "text-slate-400"}`}>
-                            <CheckCircle2 className={`h-3.5 w-3.5 ${passwordCriteria.hasLower ? "text-emerald-600" : "text-slate-300"}`} />
-                            <span>Memuat Huruf Kecil (a-z)</span>
-                          </div>
-
-                          <div className={`flex items-center gap-1.5 ${passwordCriteria.hasNumber ? "text-emerald-700 font-bold" : "text-slate-400"}`}>
-                            <CheckCircle2 className={`h-3.5 w-3.5 ${passwordCriteria.hasNumber ? "text-emerald-600" : "text-slate-300"}`} />
-                            <span>Angka Numerik (0-9) - Direkomendasikan</span>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                  </div>
                 </div>
               </div>
 
@@ -852,6 +735,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({
                     </label>
                     <select
                       aria-label="Pilih Role Pengguna"
+                      disabled={form.role !== "delegate"}
                       value={form.role}
                       onChange={(e) => {
                         const newRole = e.target.value;
@@ -862,7 +746,11 @@ export const UserManagement: React.FC<UserManagementProps> = ({
                         });
                         if (fieldErrors.role) setFieldErrors({ ...fieldErrors, role: undefined });
                       }}
-                      className={`w-full px-3.5 py-2.5 rounded-xl border bg-white font-bold text-slate-700 transition cursor-pointer ${
+                      className={`w-full px-3.5 py-2.5 rounded-xl border font-bold transition ${
+                        form.role !== "delegate"
+                          ? "bg-slate-100 text-slate-500 cursor-not-allowed border-slate-200"
+                          : "bg-white text-slate-700 cursor-pointer"
+                      } ${
                         fieldErrors.role
                           ? "border-rose-400 bg-rose-50/30 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20"
                           : "border-slate-200 focus:outline-none focus:border-blue-500"

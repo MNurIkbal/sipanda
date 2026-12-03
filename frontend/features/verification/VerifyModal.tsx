@@ -53,6 +53,8 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
 
   // State untuk Verifikasi Awal (Sebelum Disetujui)
   const [verifyAction, setVerifyAction] = useState<"approve" | "reject">("approve");
+  const [activeModalTab, setActiveModalTab] = useState<"verify" | "detail">("verify");
+  const [selectedDetailAttIdx, setSelectedDetailAttIdx] = useState(0);
   const [verifyMessage, setVerifyMessage] = useState("");
   const [passphrase, setPassphrase] = useState("");
   const [showPassphraseModal, setShowPassphraseModal] = useState(false);
@@ -71,13 +73,15 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
       if (isAlreadyApproved) return;
       try {
         setLoadingMaster(true);
-        const [tagihanRes, kategoriRes] = await Promise.all([
+        const [tagihanRes, kategoriRes, masterDokumenRes] = await Promise.all([
           sipanduApi.getMasterJenisTagihan(),
           sipanduApi.getMasterKategori({ limit: 100 }),
+          sipanduApi.getMasterDokumen({ limit: 100 }),
         ]);
 
         const tagihanList: any[] = tagihanRes?.data || [];
         const kategoriList: any[] = kategoriRes?.data || [];
+        const masterDokumenList: any[] = masterDokumenRes?.data || [];
 
         const docJenisTagihan = (currentDoc.jenis_tagihan || "").trim();
         const docKategori = (currentDoc.kategori || "").trim();
@@ -104,19 +108,14 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
           targetKategoriNames = [docKategori];
         }
 
-        // 3. Ambil dari Master Data Kategori yang berelasi dengan jenis_dokumen yang dipilih di Daftar Dokumen
+        // 3. Ambil dari Master Data Dokumen (master_dokumen)
         const docNameSet = new Set<string>();
-        const selectedJenisDokumen = (currentDoc.jenis_dokumen || "").toLowerCase().trim();
-        if (selectedJenisDokumen) {
-          kategoriList.forEach((k) => {
-            if (k.jenis_dokumen) {
-              const docs = k.jenis_dokumen.split(",").map((d: string) => d.trim().toLowerCase());
-              if (docs.includes(selectedJenisDokumen)) {
-                docNameSet.add(k.nama);
-              }
-            }
-          });
-        }
+        masterDokumenList.forEach((d) => {
+          const docName = (d.nama || d.nama_dokumen || d.judul || "").trim();
+          if (docName) {
+            docNameSet.add(docName);
+          }
+        });
 
         // 4. Fallback default dokumen jika set kosong
         if (docNameSet.size === 0) {
@@ -169,17 +168,7 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
 
   // Handle perubahan checkbox item jenis dokumen
   const handleToggleDocCheck = (docName: string) => {
-    setCheckedDocs((prev) => {
-      const updated = { ...prev, [docName]: !prev[docName] };
-      // Cek apakah semua checklist bernilai true
-      const allChecked = requiredDocs.every((d) => updated[d] === true);
-      if (allChecked) {
-        setVerifyAction("approve");
-      } else {
-        setVerifyAction("reject");
-      }
-      return updated;
-    });
+    setCheckedDocs((prev) => ({ ...prev, [docName]: !prev[docName] }));
   };
 
   // Handle Check All / Uncheck All seluruh dokumen
@@ -192,7 +181,6 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
       newChecked[d] = nextState;
     });
     setCheckedDocs(newChecked);
-    setVerifyAction(nextState ? "approve" : "reject");
   };
 
   // State form untuk tahapan alur pembayaran (Tanggal & Catatan dapat diinput/diedit oleh user)
@@ -347,7 +335,7 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 md:p-6 animate-fade-in overflow-hidden">
-      <div className="bg-white w-full max-w-4xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
+      <div className="bg-white w-[96vw] max-w-none h-[94vh] rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col">
         {/* Header Modal */}
         <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between shrink-0 bg-slate-50/70">
           <div className="flex items-center gap-2.5">
@@ -428,9 +416,131 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
           )}
 
           {/* ======================================================== */}
-          {/* KASUS 1: BELUM DISETUJUI (Menunggu Verifikasi)           */}
+          {/* TABS: VERIFIKASI DOKUMEN | DETAIL DOKUMEN                */}
           {/* ======================================================== */}
-          {!isAlreadyApproved ? (
+          <div className="flex items-center gap-4 border-b border-slate-200 mb-3">
+            <button
+              type="button"
+              onClick={() => setActiveModalTab("verify")}
+              className={`pb-2.5 text-xs font-bold border-b-2 transition cursor-pointer ${
+                activeModalTab === "verify"
+                  ? "border-blue-600 text-blue-600"
+                  : "border-transparent text-slate-500 hover:text-slate-800"
+              }`}
+            >
+              Verifikasi Dokumen
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveModalTab("detail")}
+              className={`pb-2.5 text-xs font-bold border-b-2 transition cursor-pointer ${
+                activeModalTab === "detail"
+                  ? "border-blue-600 text-blue-600"
+                  : "border-transparent text-slate-500 hover:text-slate-800"
+              }`}
+            >
+              Detail Dokumen ({(currentDoc.attachments || []).length} Berkas)
+            </button>
+          </div>
+
+          {activeModalTab === "detail" ? (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 pt-1">
+              <div className="lg:col-span-4 space-y-2">
+                <h4 className="font-bold text-slate-800 text-xs mb-2">Daftar Berkas Terlampir</h4>
+                {(currentDoc.attachments || []).length === 0 ? (
+                  <p className="text-xs text-slate-400 italic">Belum ada berkas terlampir.</p>
+                ) : (
+                  (currentDoc.attachments || []).map((att: any, idx: number) => (
+                    <div
+                      key={att.id || idx}
+                      onClick={() => setSelectedDetailAttIdx(idx)}
+                      className={`p-3 rounded-xl border text-xs cursor-pointer transition ${
+                        selectedDetailAttIdx === idx
+                          ? "bg-blue-50/70 border-blue-500 ring-1 ring-blue-500/30"
+                          : "bg-white border-slate-200 hover:border-blue-300"
+                      }`}
+                    >
+                      <p className="font-bold text-slate-800 truncate">{att.document_type || att.file_name}</p>
+                      <p className="text-[11px] text-slate-500 truncate mt-0.5">{att.file_name}</p>
+                    </div>
+                  ))
+                )}
+              </div>
+              <div className="lg:col-span-8">
+                {(() => {
+                  const att = (currentDoc.attachments || [])[selectedDetailAttIdx];
+                  if (!att?.file_path) {
+                    return (
+                      <div className="h-[520px] rounded-xl border border-slate-200 bg-slate-50 flex items-center justify-center text-xs text-slate-400">
+                        Pilih berkas di sebelah kiri untuk melihat preview.
+                      </div>
+                    );
+                  }
+                  const fileUrl = `${process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:5000"}${att.file_path}`;
+                  const isPdf = (att.file_name || "").toLowerCase().endsWith(".pdf") || (att.file_path || "").toLowerCase().endsWith(".pdf");
+                  const metaEntries = Object.entries((att.params || att.metadata || {}) as Record<string, any>).filter(
+                    ([, v]) => v !== null && v !== undefined && String(v).trim() !== ""
+                  );
+                  return (
+                    <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
+                      <div className="xl:col-span-6 rounded-xl bg-slate-800 border border-slate-700 overflow-hidden flex flex-col h-[560px]">
+                        <div className="px-3.5 py-2 bg-slate-900 text-slate-200 text-[11px] flex items-center justify-between">
+                          <span className="font-semibold truncate">{att.file_name}</span>
+                          <a href={fileUrl} target="_blank" rel="noreferrer" download className="text-blue-400 hover:underline font-bold shrink-0">
+                            Unduh
+                          </a>
+                        </div>
+                        {isPdf ? (
+                          <iframe src={fileUrl} className="w-full flex-1 bg-white border-0" title={att.file_name} />
+                        ) : (
+                          <div className="flex-1 p-4 overflow-y-auto">
+                            <div className="bg-white rounded-lg shadow-md p-5 space-y-2.5 text-xs text-slate-800">
+                              <div className="border-b border-slate-200 pb-2">
+                                <p className="font-black text-sm text-slate-900">{att.document_type || "Dokumen"}</p>
+                                <p className="text-[11px] text-slate-500">{att.file_name}</p>
+                              </div>
+                              {metaEntries.length === 0 ? (
+                                <p className="text-slate-400 italic">Preview visual tidak tersedia untuk file ini. Silakan unduh untuk melihat.</p>
+                              ) : (
+                                <div className="space-y-1.5">
+                                  {metaEntries.map(([k, v]) => (
+                                    <div key={k} className="grid grid-cols-12 gap-2 py-1 border-b border-slate-100 last:border-0">
+                                      <span className="col-span-5 text-slate-500 font-medium">{k}</span>
+                                      <span className="col-span-7 font-semibold text-slate-800 break-words">: {String(v)}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                      <div className="xl:col-span-6 rounded-xl border border-slate-200 bg-white p-4 h-[560px] overflow-y-auto">
+                        <div className="flex items-center justify-between pb-2.5 mb-3 border-b border-slate-200">
+                          <span className="font-extrabold text-xs text-slate-800">Informasi Dokumen</span>
+                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                            {metaEntries.length} data
+                          </span>
+                        </div>
+                        {metaEntries.length === 0 ? (
+                          <p className="text-xs text-slate-400 italic">Tidak ada data teridentifikasi.</p>
+                        ) : (
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                            {metaEntries.map(([k, v]) => (
+                              <div key={k} className="bg-slate-50/70 p-2.5 rounded-lg border border-slate-200/70">
+                                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">{k}</span>
+                                <span className="text-xs font-bold text-slate-800 mt-0.5 block break-words">{String(v)}</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
+            </div>
+          ) : !isAlreadyApproved ? (
             <div className="space-y-4 pt-1">
               {/* Checklist Kelengkapan Dokumen Berdasarkan Relasi Master Data */}
               <div className="border border-slate-200 rounded-xl p-4 bg-slate-50/50 space-y-3">
@@ -462,8 +572,6 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
                     )}
                   </div>
                 </div>
-
-                {/* Daftar Checkbox Jenis Dokumen */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 pt-1">
                   {requiredDocs.map((docName, idx) => {
                     const isChecked = checkedDocs[docName] === true;
@@ -482,10 +590,12 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
                           onChange={() => handleToggleDocCheck(docName)}
                           className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
                         />
-                        <div className="flex-1 leading-tight">
-                          <span className={`font-semibold ${isChecked ? "text-slate-800" : "text-rose-700 line-through"}`}>
-                            {docName}
-                          </span>
+                        <div className="flex-1 leading-tight min-w-0">
+                          <div className="flex items-center justify-between gap-1.5 flex-wrap">
+                            <span className={`font-semibold ${isChecked ? "text-slate-800" : "text-rose-700 line-through"}`}>
+                              {docName}
+                            </span>
+                          </div>
                           {!isChecked && (
                             <p className="text-[10px] text-rose-600 font-medium mt-0.5">
                               * Belum terpenuhi / tidak valid
@@ -496,32 +606,36 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
                     );
                   })}
                 </div>
-                <p className="text-[11px] text-slate-500 italic">
-                  * Catatan: Jika ada salah satu dokumen yang tidak dicentang, status otomatis menjadi <strong>Ditolak</strong>. Jika semua dicentang, status otomatis menjadi <strong>Disetujui</strong>.
-                </p>
               </div>
 
               {/* Status Keputusan Otomatis dari Hasil Checklist */}
               <div className="flex items-center justify-between p-3.5 rounded-xl border bg-slate-50 border-slate-200">
-                <div className="flex items-center gap-2">
-                  <span className="font-bold text-slate-700">Keputusan Hasil Checklist:</span>
-                  <span
-                    className={`inline-flex items-center gap-1 px-3 py-1 rounded-full font-extrabold text-xs border ${
-                      verifyAction === "approve"
-                        ? "bg-emerald-100 text-emerald-800 border-emerald-300"
-                        : "bg-rose-100 text-rose-800 border-rose-300"
-                    }`}
-                  >
-                    {verifyAction === "approve" ? (
-                      <>
-                        <Check className="h-3.5 w-3.5" /> Disetujui (Lengkap)
-                      </>
-                    ) : (
-                      <>
-                        <AlertTriangle className="h-3.5 w-3.5" /> Ditolak (Belum Lengkap)
-                      </>
-                    )}
-                  </span>
+                <div className="flex flex-wrap items-center justify-between gap-3 w-full">
+                  <span className="font-bold text-slate-700">Keputusan Verifikasi:</span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setVerifyAction("approve")}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-extrabold text-xs border transition cursor-pointer ${
+                        verifyAction === "approve"
+                          ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
+                          : "bg-white text-slate-600 border-slate-200 hover:bg-emerald-50 hover:text-emerald-700"
+                      }`}
+                    >
+                      <Check className="h-3.5 w-3.5" /> Disetujui
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setVerifyAction("reject")}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-extrabold text-xs border transition cursor-pointer ${
+                        verifyAction === "reject"
+                          ? "bg-rose-600 text-white border-rose-600 shadow-xs"
+                          : "bg-white text-slate-600 border-slate-200 hover:bg-rose-50 hover:text-rose-700"
+                      }`}
+                    >
+                      <AlertTriangle className="h-3.5 w-3.5" /> Ditolak
+                    </button>
+                  </div>
                 </div>
               </div>
 

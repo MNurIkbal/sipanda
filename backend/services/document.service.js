@@ -705,6 +705,23 @@ class DocumentService {
       }
     }
 
+    // Sertakan Berkas Resmi yang sudah di-upload (BAST, BAP, BAPP)
+    const officialFiles = [
+      { label: 'BAST', filePath: doc.bast_signed_file },
+      { label: 'BAP', filePath: doc.bap_signed_file },
+      { label: 'BAPP', filePath: doc.bapp_signed_file },
+    ];
+    for (const off of officialFiles) {
+      if (!off.filePath) continue;
+      const relativePath = off.filePath.replace(/^\/?uploads\/?/, '');
+      const fullPath = path.join(__dirname, '..', config.uploadDir || 'uploads', relativePath);
+      if (fs.existsSync(fullPath)) {
+        const entryName = `Berkas_Resmi_${off.label}_${path.basename(fullPath)}`.replace(/\s+/g, '_');
+        zip.addLocalFile(fullPath, '', entryName);
+        fileCount++;
+      }
+    }
+
     if (fileCount === 0) {
       // Jika belum ada file fisik yang tersimpan di disk, tambahkan file info text
       const infoText = `Dokumen: ${doc.nomor_surat}\nPerihal: ${doc.perihal || doc.nama_kegiatan || '-'}\nPPK: ${doc.ppk_name || '-'}\nStatus: ${doc.legend_status || doc.status}\n\nCatatan: Tidak ada berkas fisik lampiran yang tersedia untuk dokumen ini.`;

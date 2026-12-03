@@ -25,6 +25,14 @@ export const sipanduApi = {
     });
     return res.json();
   },
+  logout: async (refresh_token?: string) => {
+    const res = await fetch(`${API_BASE}/auth/logout`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh_token }),
+    });
+    return res.json();
+  },
   forgotPassword: async (email: string) => {
     const res = await fetch(`${API_BASE}/auth/forgot-password`, {
       method: "POST",
@@ -253,8 +261,13 @@ export const sipanduApi = {
   },
 
   // Monitoring Stats
-  getStats: async () => {
-    const res = await fetch(`${API_BASE}/monitoring/stats`);
+  getStats: async (params?: { user_role?: string; ppk_id?: number; verifikator_id?: number }) => {
+    const query = new URLSearchParams();
+    if (params?.user_role) query.append("user_role", params.user_role);
+    if (params?.ppk_id) query.append("ppk_id", String(params.ppk_id));
+    if (params?.verifikator_id) query.append("verifikator_id", String(params.verifikator_id));
+    const qs = query.toString();
+    const res = await fetch(`${API_BASE}/monitoring/stats${qs ? `?${qs}` : ""}`);
     return res.json();
   },
 
@@ -417,6 +430,38 @@ export const sipanduApi = {
   },
   deleteMasterKategori: async (id: number) => {
     const res = await fetch(`${API_BASE}/master/kategori/${id}`, {
+      method: "DELETE",
+    });
+    return res.json();
+  },
+
+  // Master Data: Dokumen
+  getMasterDokumen: async (params?: { search?: string; limit?: number; offset?: number }) => {
+    const query = new URLSearchParams();
+    if (params?.search) query.append("search", params.search);
+    if (params?.limit) query.append("limit", params.limit.toString());
+    if (params?.offset) query.append("offset", params.offset.toString());
+    const res = await fetch(`${API_BASE}/master/dokumen?${query.toString()}`);
+    return res.json();
+  },
+  createMasterDokumen: async (data: { nama: string; is_active?: boolean }) => {
+    const res = await fetch(`${API_BASE}/master/dokumen`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    return res.json();
+  },
+  updateMasterDokumen: async (id: number, data: { nama?: string; is_active?: boolean }) => {
+    const res = await fetch(`${API_BASE}/master/dokumen/${id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    return res.json();
+  },
+  deleteMasterDokumen: async (id: number) => {
+    const res = await fetch(`${API_BASE}/master/dokumen/${id}`, {
       method: "DELETE",
     });
     return res.json();

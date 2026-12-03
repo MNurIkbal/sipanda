@@ -157,7 +157,18 @@ export async function getOfficialDocHtml(doc: PaymentDocument, type: GeneratorTy
 
   // Data khusus BAST (Berita Acara Serah Terima Pekerjaan)
   const bastPenyelesaianNomor = savedData.bastPenyelesaianNomor || `BAPP-2406 / XI /2024`;
-  const bastPenyelesaianTanggal = savedData.bastPenyelesaianTanggal || `29 November 2024`;
+  const rawBastPenyelesaianTanggal = savedData.bastPenyelesaianTanggal || `29 November 2024`;
+  const bastPenyelesaianTanggal = (() => {
+    const m = rawBastPenyelesaianTanggal.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!m) return rawBastPenyelesaianTanggal;
+    const bulanIndo = [
+      "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+      "Juli", "Agustus", "September", "Oktober", "November", "Desember",
+    ];
+    const d = parseInt(m[3], 10);
+    const mon = bulanIndo[parseInt(m[2], 10) - 1] || m[2];
+    return `${d} ${mon} ${m[1]}`;
+  })();
   const bastPeriodePekerjaan = savedData.bastPeriodePekerjaan || `bulan September s.d. November 2024`;
 
   // Data khusus BAP (Berita Acara Pembayaran)
@@ -843,7 +854,6 @@ export async function getOfficialDocHtml(doc: PaymentDocument, type: GeneratorTy
           <td class="ttd-col">
             <div style="font-weight: bold;">Untuk dan atas nama</div>
             <div style="font-weight: bold;">${ttdKiriJabatan1}</div>
-            <div style="font-weight: bold;">${ttdKiriJabatan2}</div>
             ${
               qrCodeDataUrl
                 ? `

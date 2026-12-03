@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
+import { getOfficialDocHtml, downloadOfficialDocPdf } from "@/lib/officialDocPdf";
 import {
   X,
   FileText,
@@ -172,27 +173,9 @@ function groupAttachmentParams(att: Attachment): {
   const sections: GroupedMetadataSection[] = [
     {
       id: "info",
-      title: "1. Informasi Dokumen",
+      title: "Informasi Dokumen",
       icon: "info",
-      entries: infoEntries,
-    },
-    {
-      id: "nilai",
-      title: "2. Nilai Transaksi",
-      icon: "nilai",
-      entries: nilaiEntries,
-    },
-    {
-      id: "pihak",
-      title: "3. Pihak Eksternal",
-      icon: "pihak",
-      entries: pihakEntries,
-    },
-    {
-      id: "rekening",
-      title: "4. Rekening Pembayaran",
-      icon: "rekening",
-      entries: rekeningEntries,
+      entries: [...infoEntries, ...nilaiEntries, ...pihakEntries, ...rekeningEntries],
     },
   ];
 
@@ -254,6 +237,10 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
     setOpenAccordions((prev) => ({ ...prev, [sectionId]: !prev[sectionId] }));
   };
 
+  const [selectedOfficialType, setSelectedOfficialType] = useState<"BAST" | "BAP" | "BAPP" | null>(null);
+  const [officialPreviewHtml, setOfficialPreviewHtml] = useState<string>("");
+  const [officialPreviewPdfUrl, setOfficialPreviewPdfUrl] = useState<string>("");
+
   const attachmentsList = document.attachments || [];
   const activeAttachment = attachmentsList[selectedAttachmentIdx] || attachmentsList[0] || null;
 
@@ -265,6 +252,9 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
   // Reset pilihan ketika ganti dokumen utama
   useEffect(() => {
     setSelectedAttachmentIdx(0);
+    setSelectedOfficialType(null);
+    setOfficialPreviewHtml("");
+    setOfficialPreviewPdfUrl("");
     setActiveDocTab("preview");
     setOpenAccordions({ info: true, nilai: false, pihak: false, rekening: false });
   }, [document.id]);
@@ -626,14 +616,10 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 xl:grid-cols-12 divide-y xl:divide-y-0 xl:divide-x divide-slate-200/80 flex-1">
-                    
-                    {/* ======================================================== */}
-                    {/* PANEL KIRI (3 Cols): Daftar Kartu Dokumen Pendukung       */}
-                    {/* ======================================================== */}
                     <div className="xl:col-span-3 p-4 bg-slate-50/40 flex flex-col h-full">
                       <div className="mb-3.5 shrink-0">
                         <h3 className="font-extrabold text-slate-800 text-sm tracking-tight">
-                          Dokumen Pendukung ({attachmentsList.length})
+                          Dokumen Pendukung
                         </h3>
                         <p className="text-[11px] text-slate-500 mt-0.5">
                           Dokumen pembayaran yang telah diproses oleh Veritext.
@@ -643,7 +629,7 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
                       <div className="space-y-3 overflow-y-auto flex-1 pr-0.5">
                         {attachmentsList.map((file, idx) => {
                           const metaSummary = groupAttachmentParams(file);
-                          const isSelected = idx === selectedAttachmentIdx;
+                          const isSelected = selectedOfficialType === null && idx === selectedAttachmentIdx;
                           const ext = (file.file_name?.split(".").pop() || "PDF").toUpperCase();
                           const isPdf = ext === "PDF";
                           const isDocx = ext === "DOCX" || ext === "DOC";
@@ -661,7 +647,10 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
                           return (
                             <div
                               key={file.id || idx}
-                              onClick={() => setSelectedAttachmentIdx(idx)}
+                              onClick={() => {
+                                setSelectedOfficialType(null);
+                                setSelectedAttachmentIdx(idx);
+                              }}
                               className={`rounded-xl border p-3.5 transition-all cursor-pointer relative ${
                                 isSelected
                                   ? "bg-blue-50/70 border-blue-400 shadow-xs ring-1 ring-blue-400/30"
@@ -686,7 +675,9 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
                                 <div className="min-w-0 flex-1">
                                   <div className="flex items-center justify-between gap-1">
                                     <h4 className="font-bold text-slate-800 text-xs truncate">
-                                      {file.document_type && file.document_type !== "Dokumen Pendukung"
+                                      {/sppbj/i.test(file.file_name || "") || /sppbj/i.test(metaSummary.summaryNumber || "")
+                                        ? "SPPBJ"
+                                        : file.document_type && file.document_type !== "Dokumen Pendukung"
                                         ? file.document_type
                                         : file.file_name || `Dokumen ${idx + 1}`}
                                     </h4>
@@ -717,34 +708,105 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
                                     : {metaSummary.summaryDate}
                                   </span>
                                 </div>
-                                <div className="flex items-center justify-between gap-2 pt-0.5">
-                                  <div className="grid grid-cols-12 gap-1 flex-1 min-w-0">
-                                    <span className="col-span-4 text-slate-400 font-medium">Total</span>
-                                    <span className="col-span-8 font-bold text-slate-800 truncate">
-                                      : {metaSummary.summaryTotal}
-                                    </span>
-                                  </div>
-
-                                  <button
-                                    type="button"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setSelectedAttachmentIdx(idx);
-                                    }}
-                                    className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-bold transition border ${
-                                      isSelected
-                                        ? "bg-blue-600 text-white border-blue-600 shadow-2xs"
-                                        : "bg-slate-50 hover:bg-blue-50 text-blue-600 border-slate-200"
-                                    }`}
-                                  >
-                                    <span>Lihat Detail</span>
-                                    <ArrowRight className="h-2.5 w-2.5" />
-                                  </button>
+                                <div className="grid grid-cols-12 gap-1">
+                                  <span className="col-span-4 text-slate-400 font-medium">Total</span>
+                                  <span className="col-span-8 font-bold text-slate-800 truncate">
+                                    : {metaSummary.summaryTotal}
+                                  </span>
                                 </div>
                               </div>
                             </div>
                           );
                         })}
+                        {(document.bast_generated || document.bap_generated || document.bapp_generated) && (
+                          <div className="pt-3 mt-2 border-t border-slate-200/80">
+                            <h3 className="text-xs font-extrabold text-slate-800 tracking-tight">
+                              Berkas Resmi (BAST, BAP, BAPP)
+                            </h3>
+                            <p className="text-[11px] text-slate-400 mt-0.5 mb-2">
+                              Dokumen berita acara yang telah di-generate.
+                            </p>
+                          </div>
+                        )}
+                        {(
+                          [
+                            { type: "BAST" as const, label: "Berita Acara Serah Terima (BAST)", generated: Boolean(document.bast_generated), data: (document as any).bast_data || {} },
+                            { type: "BAP" as const, label: "Berita Acara Pembayaran (BAP)", generated: Boolean(document.bap_generated), data: (document as any).bap_data || {} },
+                            { type: "BAPP" as const, label: "Berita Acara Penyelesaian Pekerjaan (BAPP)", generated: Boolean(document.bapp_generated), data: (document as any).bapp_data || {} },
+                          ] as const
+                        )
+                          .filter((o) => o.generated)
+                          .map((official) => {
+                            const isOfficialSelected = selectedOfficialType === official.type;
+                            return (
+                              <div
+                                key={official.type}
+                                onClick={async () => {
+                                  setSelectedOfficialType(official.type);
+                                  setActiveDocTab("preview");
+                                  const signedPath =
+                                    official.type === "BAST"
+                                      ? (document as any).bast_signed_file
+                                      : official.type === "BAP"
+                                      ? (document as any).bap_signed_file
+                                      : (document as any).bapp_signed_file;
+                                  if (signedPath) {
+                                    setOfficialPreviewPdfUrl(`${BACKEND_URL}${signedPath}`);
+                                    setOfficialPreviewHtml("");
+                                    return;
+                                  }
+                                  const uploadedAtt = (document.attachments || []).find((att: any) => {
+                                    const dt = (att.document_type || "").toLowerCase();
+                                    const fn = (att.file_name || "").toLowerCase();
+                                    if (official.type === "BAST") {
+                                      return dt.includes("bast") || dt.includes("serah terima") || fn.includes("bast");
+                                    }
+                                    if (official.type === "BAPP") {
+                                      return dt.includes("bapp") || dt.includes("penyelesaian pekerjaan") || fn.includes("bapp");
+                                    }
+                                    return (dt.includes("bap") && !dt.includes("bapp")) || dt.includes("berita acara pembayaran") || (fn.includes("bap") && !fn.includes("bapp"));
+                                  });
+                                  if (uploadedAtt?.file_path) {
+                                    setOfficialPreviewPdfUrl(`${BACKEND_URL}${uploadedAtt.file_path}`);
+                                    setOfficialPreviewHtml("");
+                                  } else {
+                                    setOfficialPreviewPdfUrl("");
+                                    const html = await getOfficialDocHtml(document, official.type, official.data, currentUser);
+                                    setOfficialPreviewHtml(
+                                      html
+                                        .replace(/<script[\s\S]*?<\/script>/gi, "")
+                                        .replace(/<body([^>]*)>/i, '<body$1 style="padding:28px 36px;box-sizing:border-box;">')
+                                    );
+                                  }
+                                }}
+                                className={`p-3.5 rounded-xl border transition cursor-pointer ${
+                                  isOfficialSelected
+                                    ? "bg-blue-50/70 border-blue-500 ring-1 ring-blue-500/30 shadow-xs"
+                                    : "bg-white border-slate-200/90 hover:border-blue-300 hover:bg-slate-50/60"
+                                }`}
+                              >
+                                <div className="flex items-start gap-3">
+                                  <div className="w-9 h-10 rounded-lg flex flex-col items-center justify-center shrink-0 border text-[9px] font-black tracking-tighter bg-rose-50 border-rose-200 text-rose-600">
+                                    <FileText className="h-3.5 w-3.5 mb-0.5" />
+                                    <span>PDF</span>
+                                  </div>
+                                  <div className="min-w-0 flex-1">
+                                    <h4 className="font-bold text-slate-800 text-xs truncate">
+                                      {official.label}
+                                    </h4>
+                                    <div className="flex items-center gap-1.5 mt-1">
+                                      <span className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-emerald-500 text-white shrink-0">
+                                        <Check className="h-2.5 w-2.5 stroke-[3]" />
+                                      </span>
+                                      <span className="text-[11px] font-semibold text-emerald-700">
+                                        Dokumen resmi tersedia
+                                      </span>
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
                       </div>
                     </div>
 
@@ -770,43 +832,108 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
                                 <span>Preview Dokumen</span>
                               </button>
 
-                              <button
-                                type="button"
-                                onClick={() => setActiveDocTab("identified")}
-                                className={`pb-3 text-xs font-bold flex items-center gap-2 border-b-2 transition cursor-pointer ${
-                                  activeDocTab === "identified"
-                                    ? "border-blue-600 text-blue-600"
-                                    : "border-transparent text-slate-500 hover:text-slate-800"
-                                }`}
-                              >
-                                <ListFilter className="h-3.5 w-3.5" />
-                                <span>Data Teridentifikasi</span>
-                                <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-blue-50 text-blue-700 border border-blue-200">
-                                  {activeGroupedMeta.totalFields}
-                                </span>
-                              </button>
+                              {selectedOfficialType === null && (
+                                <button
+                                  type="button"
+                                  onClick={() => setActiveDocTab("identified")}
+                                  className={`pb-3 text-xs font-bold flex items-center gap-2 border-b-2 transition cursor-pointer ${
+                                    activeDocTab === "identified"
+                                      ? "border-blue-600 text-blue-600"
+                                      : "border-transparent text-slate-500 hover:text-slate-800"
+                                  }`}
+                                >
+                                  <ListFilter className="h-3.5 w-3.5" />
+                                  <span>Data Teridentifikasi</span>
+                                  <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-blue-50 text-blue-700 border border-blue-200">
+                                    {activeGroupedMeta.totalFields}
+                                  </span>
+                                </button>
+                              )}
                             </div>
 
                             <div className="pb-2.5">
-                              <a
-                                href={`${BACKEND_URL}${activeAttachment.file_path}`}
-                                target="_blank"
-                                rel="noreferrer"
-                                download
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs shadow-2xs transition"
-                              >
-                                <FileDown className="h-3.5 w-3.5 text-slate-600" />
-                                <span>Unduh Dokumen</span>
-                              </a>
+                              {selectedOfficialType !== null ? (
+                                officialPreviewPdfUrl ? (
+                                  <a
+                                    href={officialPreviewPdfUrl}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    download
+                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs shadow-2xs transition"
+                                  >
+                                    <FileDown className="h-3.5 w-3.5 text-slate-600" />
+                                    <span>Unduh Dokumen</span>
+                                  </a>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const data =
+                                        selectedOfficialType === "BAST"
+                                          ? (document as any).bast_data || {}
+                                          : selectedOfficialType === "BAP"
+                                          ? (document as any).bap_data || {}
+                                          : (document as any).bapp_data || {};
+                                      downloadOfficialDocPdf(document, selectedOfficialType, data, currentUser);
+                                    }}
+                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs shadow-2xs transition cursor-pointer"
+                                  >
+                                    <FileDown className="h-3.5 w-3.5 text-slate-600" />
+                                    <span>Unduh Dokumen</span>
+                                  </button>
+                                )
+                              ) : (
+                                <a
+                                  href={`${BACKEND_URL}${activeAttachment.file_path}`}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  download
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs shadow-2xs transition"
+                                >
+                                  <FileDown className="h-3.5 w-3.5 text-slate-600" />
+                                  <span>Unduh Dokumen</span>
+                                </a>
+                              )}
                             </div>
                           </div>
 
                           {/* Body Konten Panel Kanan */}
-                          {activeDocTab === "preview" ? (
+                          {selectedOfficialType !== null ? (
+                            <div className="p-5 flex-1">
+                              <div className="rounded-xl bg-slate-800 border border-slate-700 overflow-hidden shadow-inner flex flex-col h-[600px]">
+                                <div className="px-3.5 py-2.5 bg-slate-900 text-slate-200 text-[11px] flex items-center justify-between border-b border-slate-700/80 shrink-0">
+                                  <span className="font-semibold truncate max-w-[240px]">
+                                    {selectedOfficialType}.pdf
+                                  </span>
+                                  <div className="flex items-center gap-2.5 text-slate-400">
+                                    <span className="text-[10px] bg-slate-800 px-2 py-0.5 rounded border border-slate-700 text-slate-300">
+                                      1 / 1
+                                    </span>
+                                    <span className="text-[10px]">100%</span>
+                                  </div>
+                                </div>
+                                <div className="flex-1 p-4 overflow-hidden flex">
+                                  {officialPreviewPdfUrl ? (
+                                    <iframe
+                                      src={officialPreviewPdfUrl}
+                                      className="w-full h-full bg-white rounded-lg shadow-md border-0"
+                                      title={selectedOfficialType}
+                                    />
+                                  ) : (
+                                    <iframe
+                                      srcDoc={officialPreviewHtml}
+                                      className="w-full h-full bg-white rounded-lg shadow-md border-0"
+                                      title={selectedOfficialType}
+                                    />
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          ) : activeDocTab === "preview" ? (
                             <div className="p-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch flex-1">
                               
                               {/* KIRI DALAM (6 Cols): Visual Preview Dokumen (Paper Style / PDF Viewer) */}
-                              <div className="lg:col-span-6 rounded-xl bg-slate-800 border border-slate-700 overflow-hidden shadow-inner flex flex-col h-full min-h-[500px]">
+                              <div className="lg:col-span-6 rounded-xl bg-slate-800 border border-slate-700 overflow-hidden shadow-inner flex flex-col h-[600px]">
                                 {/* Toolbar Gelap ala PDF Viewer */}
                                 <div className="px-3.5 py-2.5 bg-slate-900 text-slate-200 text-[11px] flex items-center justify-between border-b border-slate-700/80 shrink-0">
                                   <span className="font-semibold truncate max-w-[180px]" title={activeAttachment.file_name}>
@@ -923,20 +1050,6 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
 
                               {/* KANAN DALAM (6 Cols): Banner Document Intelligence & Accordion Kategori Metadata */}
                               <div className="lg:col-span-6 space-y-3.5">
-                                {/* Banner Info Document Intelligence */}
-                                <div className="rounded-xl border border-blue-200/80 bg-gradient-to-r from-blue-50/90 via-indigo-50/60 to-blue-50/40 p-3.5 flex items-start gap-3">
-                                  <div className="p-2 rounded-xl bg-blue-600/10 text-blue-600 border border-blue-200/60 shrink-0 mt-0.5">
-                                    <Sparkles className="h-4 w-4" />
-                                  </div>
-                                  <div>
-                                    <h4 className="text-xs font-extrabold text-blue-700">
-                                      Data terisi otomatis oleh Document Intelligence
-                                    </h4>
-                                    <p className="text-[11px] text-slate-600 mt-0.5 leading-relaxed">
-                                      Menampilkan <strong>{activeGroupedMeta.totalFields} metadata</strong> yang diekstrak dari berkas dan tersimpan di database.
-                                    </p>
-                                  </div>
-                                </div>
 
                                 {/* Daftar Accordion Kategori Metadata (1. Informasi Dokumen, 2. Nilai Transaksi, 3. Pihak Eksternal, 4. Rekening Pembayaran) */}
                                 <div className="space-y-2.5">
@@ -1025,27 +1138,8 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
 
                             </div>
                           ) : (
-                            /* ======================================================== */
-                            /* TAB 2: DATA TERIDENTIFIKASI (Full Grid Semua Field)      */
-                            /* ======================================================== */
                             <div className="p-5 space-y-4">
-                              <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3.5 flex items-center justify-between gap-3">
-                                <div className="flex items-center gap-2.5">
-                                  <div className="p-2 rounded-lg bg-emerald-600 text-white">
-                                    <CheckCircle2 className="h-4 w-4" />
-                                  </div>
-                                  <div>
-                                    <h4 className="text-xs font-extrabold text-emerald-950">
-                                      Seluruh Parameter Metadata Dokumen ({activeGroupedMeta.totalFields} Field)
-                                    </h4>
-                                    <p className="text-[11px] text-emerald-800">
-                                      Berkas: <strong>{activeAttachment.file_name}</strong> ({(activeAttachment.file_size / 1024).toFixed(1)} KB)
-                                    </p>
-                                  </div>
-                                </div>
-                              </div>
-
-                              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                              <div className="grid grid-cols-1 gap-4">
                                 {activeGroupedMeta.sections.map((sec) => (
                                   <div
                                     key={sec.id}
@@ -1065,7 +1159,7 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
                                         Tidak ada data pada bagian ini.
                                       </p>
                                     ) : (
-                                      <div className="space-y-2.5">
+                                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                                         {sec.entries.map((item, i) => (
                                           <div
                                             key={i}

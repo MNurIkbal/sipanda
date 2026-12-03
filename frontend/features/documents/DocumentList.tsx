@@ -532,7 +532,7 @@ export const DocumentList: React.FC<DocumentListProps> = ({
                         className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs transition cursor-pointer border border-slate-200"
                       >
                         <FileText className="h-3.5 w-3.5 text-blue-600" />
-                        <span>{doc.attachments?.length || 0} File</span>
+                        <span>{(doc.attachments?.length || 0) + (doc.bast_generated ? 1 : 0) + (doc.bap_generated ? 1 : 0) + (doc.bapp_generated ? 1 : 0)} File</span>
                       </button>
                     </td>
 

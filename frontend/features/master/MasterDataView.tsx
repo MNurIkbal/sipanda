@@ -38,7 +38,7 @@ import { AlertDialog } from "@/components/ui/AlertDialog";
 import { MultiSelectSearch } from "@/components/ui/MultiSelectSearch";
 import { useSipandu } from "@/context/SipanduContext";
 
-type MasterTab = "units" | "jenis_dokumen" | "kategori" | "jenis_pembayaran";
+type MasterTab = "units" | "jenis_dokumen" | "kategori" | "jenis_pembayaran" | "dokumen";
 
 export interface MasterDataViewProps {
   onShowToast?: (
@@ -97,6 +97,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ onShowToast }) =
   const [jenisDokumen, setJenisDokumen] = useState<MasterItem[]>([]);
   const [jenisTagihan, setJenisTagihan] = useState<MasterItem[]>([]);
   const [kategoriList, setKategoriList] = useState<MasterItem[]>([]);
+  const [dokumenList, setDokumenList] = useState<MasterItem[]>([]);
   const [loading, setLoading] = useState(false);
 
   // Search, Page, & Limit State
@@ -209,6 +210,11 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ onShowToast }) =
         if (res.success && res.data) {
           setKategoriList(res.data);
         }
+      } else if (activeTab === "dokumen") {
+        const res = await sipanduApi.getMasterDokumen({ search });
+        if (res.success && res.data) {
+          setDokumenList(res.data);
+        }
       }
     } catch (err: any) {
       showToast(
@@ -238,23 +244,24 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ onShowToast }) =
     if (activeTab === "jenis_pembayaran") return jenisPembayaran;
     if (activeTab === "jenis_dokumen") return jenisDokumen;
     if (activeTab === "kategori") return kategoriList;
+    if (activeTab === "dokumen") return dokumenList;
     return jenisTagihan;
-  }, [activeTab, units, jenisPembayaran, jenisDokumen, jenisTagihan, kategoriList]);
+  }, [activeTab, units, jenisPembayaran, jenisDokumen, jenisTagihan, kategoriList, dokumenList]);
 
   const entityLabel = useMemo(() => {
     if (activeTab === "units") return "Unit";
     if (activeTab === "jenis_pembayaran") return "Jenis Pembayaran";
     if (activeTab === "jenis_dokumen") return "Jenis Dokumen";
-    if (activeTab === "kategori") return "Kategori";
-    return "Jenis Tagihan";
+    if (activeTab === "dokumen") return "Dokumen";
+    return "Kategori";
   }, [activeTab]);
 
   const entityTitle = useMemo(() => {
     if (activeTab === "units") return "Nama Unit";
     if (activeTab === "jenis_pembayaran") return "Nama Jenis Pembayaran";
     if (activeTab === "jenis_dokumen") return "Nama Jenis Dokumen";
-    if (activeTab === "kategori") return "Nama Kategori";
-    return "Nama Jenis Tagihan";
+    if (activeTab === "dokumen") return "Nama Dokumen";
+    return "Nama Kategori";
   }, [activeTab]);
 
   // Options master kategori untuk MultiSelectSearch
@@ -473,6 +480,9 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ onShowToast }) =
           });
           if (!res.success) throw new Error(res.message);
           fetchKategoriOptions();
+        } else if (activeTab === "dokumen") {
+          const res = await sipanduApi.createMasterDokumen({ nama, is_active: isActive });
+          if (!res.success) throw new Error(res.message);
         }
 
         setIsModalOpen(false);
@@ -503,6 +513,9 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ onShowToast }) =
           });
           if (!res.success) throw new Error(res.message);
           fetchKategoriOptions();
+        } else if (activeTab === "dokumen") {
+          const res = await sipanduApi.updateMasterDokumen(selectedItem.id, { nama, is_active: isActive });
+          if (!res.success) throw new Error(res.message);
         }
 
         setIsModalOpen(false);
@@ -558,6 +571,9 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ onShowToast }) =
         const res = await sipanduApi.deleteMasterKategori(itemToDelete.id);
         if (!res.success) throw new Error(res.message);
         fetchKategoriOptions();
+      } else if (itemToDelete.type === "dokumen") {
+        const res = await sipanduApi.deleteMasterDokumen(itemToDelete.id);
+        if (!res.success) throw new Error(res.message);
       }
       setItemToDelete(null);
       fetchData();
@@ -701,6 +717,24 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ onShowToast }) =
             >
               <Receipt className={`h-3.5 w-3.5 ${activeTab === "jenis_pembayaran" ? "text-indigo-600" : "text-slate-400"}`} />
               <span>Master Jenis Pembayaran</span>
+            </button>
+
+            {/* TAB MASTER DOKUMEN */}
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab("dokumen");
+                setSearch("");
+                setPage(1);
+              }}
+              className={`flex items-center gap-2 px-4 py-2 text-xs font-extrabold transition-all border-b-2 cursor-pointer whitespace-nowrap ${
+                activeTab === "dokumen"
+                  ? "border-emerald-600 text-emerald-600 bg-white rounded-t-lg shadow-2xs"
+                  : "border-transparent text-slate-500 hover:text-slate-800 hover:bg-slate-100/60 rounded-t-lg"
+              }`}
+            >
+              <FileText className={`h-3.5 w-3.5 ${activeTab === "dokumen" ? "text-emerald-600" : "text-slate-400"}`} />
+              <span>Dokumen</span>
             </button>
           </div>
         </div>
@@ -1142,17 +1176,7 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ onShowToast }) =
                         setFormErrors((prev) => ({ ...prev, nama: undefined }));
                       }
                     }}
-                    placeholder={`Contoh: ${
-                      activeTab === "units"
-                        ? "Bagian Keuangan"
-                        : activeTab === "jenis_pembayaran"
-                        ? "Pembayaran LS (Langsung)"
-                        : activeTab === "jenis_dokumen"
-                        ? "Kuitansi / Bukti Pembelian"
-                        : activeTab === "kategori"
-                        ? "Harwat"
-                        : "Pemeliharaan AC dan Fasilitas"
-                    }`}
+                    placeholder="Nama Dokumen"
                     className={`w-full px-3.5 py-2 text-xs rounded-xl border bg-slate-50/50 text-slate-900 focus:outline-none focus:bg-white transition ${
                       formErrors.nama
                         ? "border-rose-400 focus:border-rose-500 bg-rose-50/20"
@@ -1168,7 +1192,6 @@ export const MasterDataView: React.FC<MasterDataViewProps> = ({ onShowToast }) =
                   )}
                 </div>
 
-                {/* Field Kategori dengan MultiSelectSearch (Khusus Tab Jenis Pembayaran) */}
                 {activeTab === "jenis_pembayaran" && (
                   <div>
                     <MultiSelectSearch

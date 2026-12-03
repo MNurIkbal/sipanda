@@ -4,24 +4,95 @@ const { validatePasswordSecurity, hashPassword, verifyPassword } = require('../u
 class UserService {
   async authenticate(loginIdentifier, password) {
     if (!loginIdentifier || !password) {
-      throw new Error('Email dan password wajib diisi!');
+      throw new Error('Email/Username dan password wajib diisi!');
     }
 
-    // Cari user berdasarkan email
-    const user = await userRepository.findByEmail(loginIdentifier);
+    const ssoUrl =
+      process.env.SSO_TOKEN_URL ;
+    const params = new URLSearchParams();
+    params.append('client_id', process.env.SSO_CLIENT_ID);
+    params.append('client_secret', process.env.SSO_CLIENT_SECRET);
+    params.append('grant_type', 'password');
+    params.append('username', loginIdentifier);
+    params.append('password', password);
+    params.append('scope', 'openid');
+
+    const ssoRes = await fetch(ssoUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: params.toString(),
+      signal: AbortSignal.timeout(15000),
+    });
+
+    
+    if (!ssoRes.ok) {
+      throw new Error('Username/Email atau password tidak sesuai!');
+    }
+
+    const ssoData = await ssoRes.json();
+    let ssoEmail = loginIdentifier;
+    let ssoName = loginIdentifier;
+    let ssoRole = 'ppk';
+    let ssoSub = null;
+    try {
+      const payloadPart = ssoData.access_token?.split('.')[1];
+      if (payloadPart) {
+        const decoded = JSON.parse(Buffer.from(payloadPart, 'base64url').toString('utf8'));
+        ssoEmail = decoded.email || decoded.preferred_username || loginIdentifier;
+        ssoName = decoded.name || decoded.preferred_username || ssoEmail;
+        ssoSub = decoded.sub || null;
+        const roles = [
+          ...(Array.isArray(decoded.realm_access?.roles) ? decoded.realm_access.roles : []),
+          ...(Array.isArray(decoded.groups) ? decoded.groups : []),
+        ];
+        const matchedRole = roles.find((r) => ['superadmin', 'biro_01', 'ppk', 'delegate'].includes(r));
+        if (matchedRole) ssoRole = matchedRole;
+      }
+    } catch (e) {}
+
+    // Jika email belum ada di database lokal, simpan user baru tanpa menyimpan password
+    let user =
+      (await userRepository.findByEmail(ssoEmail)) ||
+      (await userRepository.findByEmail(loginIdentifier));
+
     if (!user) {
-      throw new Error('Email atau password tidak sesuai!');
-    }
-
-    const isValid = verifyPassword(password, user.password_hash);
-    if (!isValid) {
-      throw new Error('Email atau password tidak sesuai!');
+      user = await userRepository.create({
+        email: ssoEmail,
+        password_hash: null,
+        full_name: ssoName,
+        nip: null,
+        role: ssoRole,
+        unit_kerja: null,
+        phone: null,
+      });
     }
 
     return {
       user: user.toSafeObject(),
-      token: `jwt-token-sipandu-${user.id}-${Date.now()}`,
+      token: ssoData.access_token,
+      refresh_token: ssoData.refresh_token,
     };
+  }
+
+  async logoutSso(refreshToken) {
+    const logoutUrl =
+      process.env.SSO_LOGOUT_URL ||
+      'https://demoiam.synxchro.co.id/auth/realms/ASISGO/protocol/openid-connect/logout';
+    const params = new URLSearchParams();
+    params.append('client_id', process.env.SSO_CLIENT_ID || 'applicationA');
+    params.append('client_secret', process.env.SSO_CLIENT_SECRET || 'YTxn455r1U55HKphDZ6tO1P4yXh5gStU');
+    if (refreshToken) {
+      params.append('refresh_token', refreshToken);
+    }
+
+    await fetch(logoutUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: params.toString(),
+      signal: AbortSignal.timeout(10000),
+    }).catch(() => {});
+
+    return { loggedOut: true };
   }
 
   async getAllUsers(filters = {}) {
@@ -42,12 +113,10 @@ class UserService {
   }
 
   async createUser(userData) {
-    // Validasi field wajib: email, password, full_name, role
     if (!userData.email || !userData.email.trim()) {
       throw new Error('Email akun wajib diisi!');
     }
 
-    // Validasi format email dasar
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(userData.email.trim())) {
       throw new Error('Format email tidak valid (contoh: user@example.com)!');
@@ -61,32 +130,26 @@ class UserService {
       throw new Error('Role akses wajib dipilih!');
     }
 
-    // Validasi role valid
     const allowedRoles = ['biro_01', 'ppk', 'superadmin', 'delegate'];
     if (!allowedRoles.includes(userData.role)) {
       throw new Error(`Role "${userData.role}" tidak valid!`);
     }
 
-    // Validasi aturan password: min 8 karakter, huruf besar & kecil
     const passwordCheck = validatePasswordSecurity(userData.password);
     if (!passwordCheck.valid) {
       throw new Error(passwordCheck.message);
     }
 
-    // Periksa keunikan email (Email tidak boleh sama / harus unik)
     const existingEmail = await userRepository.findByEmail(userData.email);
     if (existingEmail) {
       throw new Error(`Email "${userData.email}" sudah terdaftar di sistem! Silakan gunakan email lain.`);
     }
 
-    // Periksa keunikan nama lengkap (Nama tidak boleh sama / harus unik)
     const existingName = await userRepository.findByName(userData.full_name);
     if (existingName) {
       throw new Error(`Nama pengguna "${userData.full_name}" sudah terdaftar di sistem! Silakan gunakan nama lengkap lain.`);
     }
 
-    // Validasi khusus Role Delegate:
-    // Wajib memilih akun Biro 01 yang didelegasikan
     let delegate_for_user_id = null;
     if (userData.role === 'delegate') {
       if (!userData.delegate_for_user_id) {
@@ -98,11 +161,8 @@ class UserService {
       if (!targetBiro || targetBiro.role !== 'biro_01') {
         throw new Error('Akun yang didelegasikan harus merupakan pengguna dengan role Biro 01!');
       }
-
-      // Multi-delegate per Biro 01 diizinkan
     }
 
-    // Enkripsi password menggunakan SHA-256 salted hash
     const password_hash = hashPassword(userData.password);
 
     const created = await userRepository.create({
@@ -118,7 +178,6 @@ class UserService {
     const user = await userRepository.findById(id);
     if (!user) throw new Error('Pengguna tidak ditemukan!');
 
-    // Periksa keunikan email jika diubah
     if (userData.email && userData.email.trim().toLowerCase() !== user.email.toLowerCase()) {
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
       if (!emailRegex.test(userData.email.trim())) {
@@ -131,7 +190,6 @@ class UserService {
       }
     }
 
-    // Periksa keunikan nama jika diubah
     if (userData.full_name && userData.full_name.trim().toLowerCase() !== user.full_name.toLowerCase()) {
       const existingName = await userRepository.findByName(userData.full_name);
       if (existingName && existingName.id !== parseInt(id, 10)) {
@@ -139,7 +197,6 @@ class UserService {
       }
     }
 
-    // Validasi jika role diubah ke delegate atau delegate_for_user_id diubah
     const targetRole = userData.role || user.role;
     let delegate_for_user_id = user.delegate_for_user_id;
 
@@ -177,7 +234,6 @@ class UserService {
       delegate_for_user_id,
       password_hash,
     });
-
     return updated.toSafeObject();
   }
 
@@ -217,18 +273,15 @@ class UserService {
       throw new Error(`Email "${cleanEmail}" tidak terdaftar di sistem SIPANDA!`);
     }
 
-    // Generate secure random token untuk link reset password
     const crypto = require('crypto');
     const resetToken = crypto.randomBytes(32).toString('hex');
     const expiresInMinutes = 15;
     const expiresAt = Date.now() + expiresInMinutes * 60 * 1000;
 
-    // Simpan di in-memory store token (key: resetToken)
     if (!global.sipanduResetTokens) {
       global.sipanduResetTokens = new Map();
     }
 
-    // Hapus token lama untuk email yang sama jika ada
     for (const [key, val] of global.sipanduResetTokens.entries()) {
       if (val.email === cleanEmail) {
         global.sipanduResetTokens.delete(key);
@@ -241,7 +294,6 @@ class UserService {
       expiresAt,
     });
 
-    // Buat URL reset password menuju frontend
     const frontendBase = process.env.FRONTEND_URL || 'https://sipanda.asiasistem.com';
     const resetUrl = `${frontendBase}/login/reset-password?token=${resetToken}&email=${encodeURIComponent(cleanEmail)}`;
 
@@ -282,12 +334,10 @@ class UserService {
       throw new Error('Token, email, dan password baru wajib diisi!');
     }
 
-    // Verifikasi token
     await this.verifyResetToken(token, email);
 
     const record = global.sipanduResetTokens.get(token);
 
-    // Validasi aturan password baru
     const passwordCheck = validatePasswordSecurity(newPassword);
     if (!passwordCheck.valid) {
       throw new Error(passwordCheck.message);
@@ -296,7 +346,6 @@ class UserService {
     const newHash = hashPassword(newPassword);
     const updated = await userRepository.updatePassword(record.userId, newHash);
 
-    // Hapus token setelah berhasil digunakan
     global.sipanduResetTokens.delete(token);
 
     return {

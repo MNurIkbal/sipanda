@@ -1,8 +1,8 @@
 const documentRepository = require('../repositories/document.repository');
 
 class MonitoringService {
-  async getStats() {
-    const documents = await documentRepository.findAll();
+  async getStats({ user_role, ppk_id, verifikator_id } = {}) {
+    const documents = await documentRepository.findAll({ user_role, ppk_id, verifikator_id });
 
     const total = documents.length;
     const draft = documents.filter(d => d.status === 'draft').length;

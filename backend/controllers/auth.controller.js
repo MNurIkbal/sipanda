@@ -13,6 +13,16 @@ class AuthController {
     }
   }
 
+  async logout(req, res) {
+    try {
+      const { refresh_token } = req.body || {};
+      await userService.logoutSso(refresh_token);
+      return successResponse(res, 'Logout berhasil!');
+    } catch (err) {
+      return errorResponse(res, err.message, 500);
+    }
+  }
+
   async forgotPassword(req, res) {
     try {
       const { email } = req.body;

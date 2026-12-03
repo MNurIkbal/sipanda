@@ -1,4 +1,5 @@
 import React from "react";
+import { useRouter } from "next/navigation";
 import {
   FileText,
   CheckCircle2,
@@ -45,6 +46,7 @@ export const MonitoringDashboard: React.FC<MonitoringDashboardProps> = ({
   onOpenRevisi,
   onOpenDetail,
 }) => {
+  const router = useRouter();
   const getBadgeClass = (color: string) => {
     switch (color) {
       case "emerald":
@@ -201,12 +203,9 @@ export const MonitoringDashboard: React.FC<MonitoringDashboardProps> = ({
         </div>
       </div>
 
-      {/* 2. GRID KPI CARDS UTAMA (Tahapan: Draft -> Submit -> Review -> [Ditolak jika bukan biro_01 / delegate] -> Pengajuan Ulang -> Disetujui) */}
       <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 ${(currentUser?.role === "biro_01" || currentUser?.role === "delegate") ? "xl:grid-cols-5" : "xl:grid-cols-6"} gap-4`}>
-        {/* Card 1: Draft Dokumen */}
         <div
-          onClick={onNavigateToDocuments}
-          className="group relative overflow-hidden rounded-2xl bg-white p-4 border border-slate-200/90 shadow-xs hover:shadow-xl hover:-translate-y-1 hover:border-slate-300 transition-all duration-300 cursor-pointer"
+          className="group relative overflow-hidden rounded-2xl bg-white p-4 border border-slate-200/90 shadow-xs transition-all duration-300"
         >
           <div className="absolute -right-6 -top-6 w-20 h-20 bg-slate-500/5 rounded-full blur-2xl group-hover:bg-slate-500/15 transition-all"></div>
           <div className="flex items-center justify-between mb-2.5 relative z-10">
@@ -228,16 +227,11 @@ export const MonitoringDashboard: React.FC<MonitoringDashboardProps> = ({
               <span className="h-1.5 w-1.5 rounded-full bg-slate-400"></span>
               Total: <strong className="text-slate-700">{totalDocs}</strong>
             </span>
-            <span className="text-blue-600 font-bold inline-flex items-center gap-0.5">
-              Detail <ArrowUpRight className="h-3 w-3" />
-            </span>
           </div>
         </div>
 
-        {/* Card 2: Submit Dokumen */}
         <div
-          onClick={onNavigateToDocuments}
-          className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-amber-50/60 via-white to-white p-4 border border-amber-200/90 shadow-xs hover:shadow-xl hover:-translate-y-1 hover:border-amber-400 transition-all duration-300 cursor-pointer"
+          className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-amber-50/60 via-white to-white p-4 border border-amber-200/90 shadow-xs transition-all duration-300"
         >
           <div className="absolute -right-6 -top-6 w-20 h-20 bg-amber-500/10 rounded-full blur-2xl group-hover:bg-amber-500/20 transition-all"></div>
           <div className="flex items-center justify-between mb-2.5 relative z-10">
@@ -263,10 +257,8 @@ export const MonitoringDashboard: React.FC<MonitoringDashboardProps> = ({
           </div>
         </div>
 
-        {/* Card 3: Review (Biro 01) */}
         <div
-          onClick={onNavigateToDocuments}
-          className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-blue-50/60 via-white to-white p-4 border border-blue-200/90 shadow-xs hover:shadow-xl hover:-translate-y-1 hover:border-blue-400 transition-all duration-300 cursor-pointer"
+          className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-blue-50/60 via-white to-white p-4 border border-blue-200/90 shadow-xs transition-all duration-300"
         >
           <div className="absolute -right-6 -top-6 w-20 h-20 bg-blue-500/10 rounded-full blur-2xl group-hover:bg-blue-500/20 transition-all"></div>
           <div className="flex items-center justify-between mb-2.5 relative z-10">
@@ -295,8 +287,7 @@ export const MonitoringDashboard: React.FC<MonitoringDashboardProps> = ({
         {/* Card 4: Ditolak (Perlu Revisi) - Disembunyikan untuk role biro_01 & delegate */}
         {currentUser?.role !== "biro_01" && currentUser?.role !== "delegate" && (
           <div
-            onClick={onNavigateToDocuments}
-            className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-rose-50/60 via-white to-white p-4 border border-rose-200/90 shadow-xs hover:shadow-xl hover:-translate-y-1 hover:border-rose-400 transition-all duration-300 cursor-pointer"
+            className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-rose-50/60 via-white to-white p-4 border border-rose-200/90 shadow-xs transition-all duration-300"
           >
             <div className="absolute -right-6 -top-6 w-20 h-20 bg-rose-500/10 rounded-full blur-2xl group-hover:bg-rose-500/20 transition-all"></div>
             <div className="flex items-center justify-between mb-2.5 relative z-10">
@@ -325,8 +316,7 @@ export const MonitoringDashboard: React.FC<MonitoringDashboardProps> = ({
 
         {/* Card 5: Pengajuan Ulang */}
         <div
-          onClick={onNavigateToDocuments}
-          className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-orange-50/60 via-white to-white p-4 border border-orange-200/90 shadow-xs hover:shadow-xl hover:-translate-y-1 hover:border-orange-400 transition-all duration-300 cursor-pointer"
+          className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-orange-50/60 via-white to-white p-4 border border-orange-200/90 shadow-xs transition-all duration-300"
         >
           <div className="absolute -right-6 -top-6 w-20 h-20 bg-orange-500/10 rounded-full blur-2xl group-hover:bg-orange-500/20 transition-all"></div>
           <div className="flex items-center justify-between mb-2.5 relative z-10">
@@ -354,7 +344,6 @@ export const MonitoringDashboard: React.FC<MonitoringDashboardProps> = ({
 
         {/* Card 6: Disetujui */}
         <div
-          onClick={onNavigateToDocuments}
           className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-600 p-4 text-white shadow-lg shadow-emerald-500/20 hover:shadow-2xl hover:shadow-emerald-500/30 hover:-translate-y-1 transition-all duration-300 cursor-pointer"
         >
           <div className="absolute -right-6 -top-6 w-24 h-24 bg-white/10 rounded-full blur-xl group-hover:scale-125 transition-transform duration-500"></div>
@@ -847,15 +836,6 @@ export const MonitoringDashboard: React.FC<MonitoringDashboardProps> = ({
               </p>
             </div>
           </div>
-
-          <button
-            type="button"
-            onClick={onNavigateToDocuments}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-blue-600 hover:text-blue-700 shadow-2xs transition cursor-pointer self-start sm:self-auto"
-          >
-            <span>Buka Menu Daftar Dokumen</span>
-            <ArrowUpRight className="h-3.5 w-3.5" />
-          </button>
         </div>
 
         <div className="overflow-x-auto">

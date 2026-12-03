@@ -468,6 +468,74 @@ class MasterRepository {
     const res = await db.query('DELETE FROM master_kategori WHERE id = $1 RETURNING *', [id]);
     return res.rows[0] || null;
   }
+
+  // ===================== MASTER DOKUMEN =====================
+  async findAllDokumen({ search, limit, offset } = {}) {
+    let query = 'SELECT * FROM master_dokumen WHERE 1=1';
+    const params = [];
+    if (search) {
+      params.push(`%${search.toLowerCase().trim()}%`);
+      query += ` AND LOWER(nama) LIKE $${params.length}`;
+    }
+    query += ' ORDER BY id ASC';
+    if (limit) {
+      params.push(parseInt(limit, 10));
+      query += ` LIMIT $${params.length}`;
+    }
+    if (offset) {
+      params.push(parseInt(offset, 10));
+      query += ` OFFSET $${params.length}`;
+    }
+    const res = await db.query(query, params);
+    return res.rows;
+  }
+
+  async findDokumenById(id) {
+    const res = await db.query('SELECT * FROM master_dokumen WHERE id = $1', [id]);
+    return res.rows[0] || null;
+  }
+
+  async findDokumenByName(name, excludeId = null) {
+    if (!name) return null;
+    let query = 'SELECT * FROM master_dokumen WHERE LOWER(nama) = $1';
+    const params = [name.toLowerCase().trim()];
+    if (excludeId) {
+      params.push(excludeId);
+      query += ` AND id != $${params.length}`;
+    }
+    const res = await db.query(query, params);
+    return res.rows[0] || null;
+  }
+
+  async createDokumen({ nama, is_active = true }) {
+    const res = await db.query(
+      'INSERT INTO master_dokumen (nama, is_active, updated_at) VALUES ($1, $2, NOW()) RETURNING *',
+      [nama.trim(), is_active !== false]
+    );
+    return res.rows[0];
+  }
+
+  async updateDokumen(id, { nama, is_active }) {
+    let query = 'UPDATE master_dokumen SET updated_at = NOW()';
+    const params = [];
+    if (nama !== undefined) {
+      params.push(nama.trim());
+      query += `, nama = $${params.length}`;
+    }
+    if (is_active !== undefined) {
+      params.push(Boolean(is_active));
+      query += `, is_active = $${params.length}`;
+    }
+    params.push(id);
+    query += ` WHERE id = $${params.length} RETURNING *`;
+    const res = await db.query(query, params);
+    return res.rows[0];
+  }
+
+  async deleteDokumen(id) {
+    const res = await db.query('DELETE FROM master_dokumen WHERE id = $1 RETURNING *', [id]);
+    return res.rows[0] || null;
+  }
 }
 
 module.exports = new MasterRepository();

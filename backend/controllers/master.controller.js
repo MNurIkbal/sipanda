@@ -211,6 +211,48 @@ class MasterController {
       return errorResponse(res, err.message, 400);
     }
   }
+
+  // ===================== MASTER DOKUMEN =====================
+  async getDokumen(req, res) {
+    try {
+      const { search, limit, offset } = req.query;
+      const docs = await masterService.getAllDokumen({ search, limit, offset });
+      return successResponse(res, 'Data dokumen berhasil diambil.', docs);
+    } catch (err) {
+      return errorResponse(res, err.message, 500);
+    }
+  }
+
+  async createDokumen(req, res) {
+    try {
+      const { nama, is_active } = req.body;
+      const created = await masterService.createDokumen({ nama, is_active });
+      return successResponse(res, 'Dokumen berhasil ditambahkan.', created, 201);
+    } catch (err) {
+      return errorResponse(res, err.message, 400);
+    }
+  }
+
+  async updateDokumen(req, res) {
+    try {
+      const { id } = req.params;
+      const { nama, is_active } = req.body;
+      const updated = await masterService.updateDokumen(parseInt(id, 10), { nama, is_active });
+      return successResponse(res, 'Dokumen berhasil diperbarui.', updated);
+    } catch (err) {
+      return errorResponse(res, err.message, 400);
+    }
+  }
+
+  async deleteDokumen(req, res) {
+    try {
+      const { id } = req.params;
+      await masterService.deleteDokumen(parseInt(id, 10));
+      return successResponse(res, 'Dokumen berhasil dihapus.');
+    } catch (err) {
+      return errorResponse(res, err.message, 400);
+    }
+  }
 }
 
 module.exports = new MasterController();

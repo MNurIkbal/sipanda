@@ -778,12 +778,7 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
           });
         }
 
-        // Simpan jenis dokumen / judul berkas hasil VeriText ke dalam params jika belum ada
-        if (meta.jenis_dokumen && !extractedParams["Jenis Dokumen"] && !extractedParams["Judul Dokumen"]) {
-          extractedParams["Jenis Dokumen"] = String(meta.jenis_dokumen);
-        }
-
-        // Tentukan nomor dokumen yang paling akurat
+        // Tentukan nomor dokumen yang paling akurat untuk auto-fill Nomor Surat utama
         const bestNomorDokumen =
           (meta.nomor_dokumen && !/^seri$/i.test(String(meta.nomor_dokumen).trim()) ? String(meta.nomor_dokumen) : "") ||
           extractedParams["Kode dan Nomor Seri Faktur Pajak"] ||
@@ -791,32 +786,16 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
           extractedParams["Kwitansi No."] ||
           extractedParams["Invoice Number"] ||
           extractedParams["Nomor Dokumen"] ||
+          extractedParams["Nomor"] ||
           "";
-
-        // Tambahkan juga field ringkasan hasil ekstrak jika belum ada di params
-        if (bestNomorDokumen && !extractedParams["Nomor Dokumen"] && !extractedParams["Kwitansi No."] && !extractedParams["Invoice Number"] && !extractedParams["Nomor Faktur Pajak"] && !extractedParams["Kode dan Nomor Seri Faktur Pajak"]) {
-          extractedParams["Nomor Dokumen"] = bestNomorDokumen;
-        }
-        if (meta.tanggal_dokumen && !extractedParams["Tanggal"] && !extractedParams["Date"] && !extractedParams["Tanggal Faktur"]) {
-          extractedParams["Tanggal"] = String(meta.tanggal_dokumen);
-        }
-        if (meta.pihak_eksternal && !extractedParams["Perusahaan / Pihak Eksternal"] && !extractedParams["Nama Pengusaha Kena Pajak"]) {
-          extractedParams["Perusahaan / Pihak Eksternal"] = String(meta.pihak_eksternal);
-        }
-        if (meta.unit_kerja && !extractedParams["Bill To"] && !extractedParams["Sudah terima dari"] && !extractedParams["Nama Pembeli"]) {
-          extractedParams["Unit Kerja / Pembeli"] = String(meta.unit_kerja);
-        }
-        if (meta.perihal && !extractedParams["Untuk Pembayaran"] && !extractedParams["Project Title"] && !extractedParams["Perihal"] && !extractedParams["Uraian Pekerjaan"]) {
-          extractedParams["Perihal / Untuk Pembayaran"] = String(meta.perihal);
-        }
-        if (meta.nilai_pembayaran && !extractedParams["Total Nilai Transaksi"] && !extractedParams["Banyaknya uang"] && !extractedParams["GRAND TOTAL"] && !extractedParams["Total Price (IDR)"]) {
-          extractedParams["Total Nilai Transaksi"] = `Rp${Number(meta.nilai_pembayaran).toLocaleString("id-ID")}`;
-        }
 
         // Auto-fill field utama & params dinamis pada baris dokumen pendukung saat ini
         if (meta.jenis_dokumen) {
           handleUpdateDocField(docId, "jenis_dokumen", meta.jenis_dokumen);
         }
+        setSupportingDocs((prev) =>
+          prev.map((d) => (d.id === docId ? { ...d, tables: Array.isArray(meta.tables) ? meta.tables : [] } : d))
+        );
         if (bestNomorDokumen) {
           handleUpdateDocField(docId, "nomor_dokumen", bestNomorDokumen);
           if (supportingDocs[0]?.id === docId) {
@@ -1063,27 +1042,6 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
           </div>
         )}
       </div>
-
-      {ocrSuccessToast && (
-        <div className="p-3.5 bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-2xl text-blue-900 shadow-xs flex items-center justify-between gap-3 animate-in fade-in duration-200">
-          <div className="flex items-center gap-2.5 text-xs font-bold">
-            <div className="p-1.5 rounded-lg bg-blue-600 text-white shrink-0">
-              <Sparkles className="h-4 w-4" />
-            </div>
-            <div>
-              <span className="font-extrabold text-blue-950 block">Ekstraksi Otomatis Berhasil!</span>
-              <span className="font-medium text-[11px] text-blue-800">{ocrSuccessToast}</span>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => setOcrSuccessToast(null)}
-            className="text-xs font-bold text-blue-600 hover:text-blue-800 p-1 cursor-pointer"
-          >
-            Tutup
-          </button>
-        </div>
-      )}
 
       {initialData && (initialData.status === "dikembalikan" || initialData.status === "ditolak" || Boolean(initialData.catatan_revisi)) && (
         <div className="bg-white rounded-2xl border border-rose-200 shadow-xs p-6 md:p-7 space-y-4 animate-in fade-in duration-200">
@@ -1561,7 +1519,8 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
           <button
             type="button"
             onClick={handleAddSupportingDoc}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold shadow-2xs transition cursor-pointer"
+            disabled={extractingDocId !== null}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold shadow-2xs transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white"
           >
             <Plus className="h-4 w-4" />
             Tambah Dokumen
@@ -1603,7 +1562,6 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
                 <div className="space-y-4 pb-4 animate-in fade-in duration-200">
                   {/* Scanner HUD Alert */}
                   <div className="relative overflow-hidden rounded-2xl border-2 border-blue-500/70 bg-gradient-to-r from-slate-900 via-blue-950 to-slate-900 text-white p-4 shadow-xl">
-                    <div className="absolute inset-x-0 h-1 bg-gradient-to-r from-transparent via-cyan-400 to-transparent blur-[1px] animate-[bounce_2s_infinite]"></div>
                     <div className="absolute inset-0 bg-gradient-to-b from-blue-500/10 via-transparent to-blue-500/10 pointer-events-none"></div>
 
                     <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -1844,18 +1802,74 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
                                         Hapus
                                       </button>
                                     </div>
-                                    <input
-                                      type="text"
-                                      value={paramValue || ""}
-                                      onChange={(e) =>
-                                        handleUpdateDynamicParam(item.id, paramKey, e.target.value)
-                                      }
-                                      placeholder={`Masukkan ${paramKey}...`}
-                                      className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-200 bg-white placeholder:text-slate-400 focus:outline-none focus:border-blue-500 font-medium text-slate-800 shadow-2xs"
-                                    />
+                                    {isLongValue ? (
+                                      <textarea
+                                        rows={paramKey === "Markdown" ? 16 : 3}
+                                        value={paramValue || ""}
+                                        onChange={(e) =>
+                                          handleUpdateDynamicParam(item.id, paramKey, e.target.value)
+                                        }
+                                        placeholder={`Masukkan ${paramKey}...`}
+                                        className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-200 bg-white placeholder:text-slate-400 focus:outline-none focus:border-blue-500 font-medium text-slate-800 shadow-2xs resize-y"
+                                      />
+                                    ) : (
+                                      <input
+                                        type="text"
+                                        value={paramValue || ""}
+                                        onChange={(e) =>
+                                          handleUpdateDynamicParam(item.id, paramKey, e.target.value)
+                                        }
+                                        placeholder={`Masukkan ${paramKey}...`}
+                                        className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-200 bg-white placeholder:text-slate-400 focus:outline-none focus:border-blue-500 font-medium text-slate-800 shadow-2xs"
+                                      />
+                                    )}
                                   </div>
                                 );
                               })}
+                              {Array.isArray((item as any).tables) && (item as any).tables.length > 0 && (
+                                <div className="sm:col-span-2 space-y-3 mt-2">
+                                  {(item as any).tables.map((tbl: any, tIdx: number) => {
+                                    const headers: string[] = tbl?.headers || tbl?.columns || [];
+                                    const rows: any[] = tbl?.rows || tbl?.data || (Array.isArray(tbl) ? tbl : []);
+                                    if (!Array.isArray(rows) || rows.length === 0) return null;
+                                    return (
+                                      <div key={tIdx} className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+                                        <table className="w-full text-left text-[11px] border-collapse">
+                                          {headers.length > 0 && (
+                                            <thead>
+                                              <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-extrabold">
+                                                {headers.map((h, hIdx) => (
+                                                  <th key={hIdx} className="px-2.5 py-2 whitespace-nowrap border-r last:border-r-0 border-slate-200">
+                                                    {h}
+                                                  </th>
+                                                ))}
+                                              </tr>
+                                            </thead>
+                                          )}
+                                          <tbody className="divide-y divide-slate-100">
+                                            {rows.map((row: any, rIdx: number) => {
+                                              const cells = Array.isArray(row) ? row : Object.values(row || {});
+                                              return (
+                                                <tr key={rIdx} className="hover:bg-slate-50/50">
+                                                  {cells.map((cell: any, cIdx: number) => (
+                                                    <td key={cIdx} className="p-1 border-r last:border-r-0 border-slate-200">
+                                                      <input
+                                                        type="text"
+                                                        defaultValue={String(cell ?? "")}
+                                                        className="w-full min-w-[70px] px-2 py-1 text-[11px] rounded-lg border border-transparent hover:border-slate-200 focus:border-blue-500 focus:outline-none bg-transparent focus:bg-white font-medium text-slate-800"
+                                                      />
+                                                    </td>
+                                                  ))}
+                                                </tr>
+                                              );
+                                            })}
+                                          </tbody>
+                                        </table>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              )}
                             </div>
                           ) : (
                             <div className="flex-1 flex flex-col items-center justify-center p-6 text-center text-slate-400 text-xs">
@@ -1926,7 +1940,7 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
               {/* Upload File Button & Info Berkas yang sudah ada */}
               <div>
                 <div className="flex flex-wrap items-center gap-3">
-                  <label className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition shadow-2xs cursor-pointer ${formErrors.supporting_doc_items?.[item.id]?.file
+                  <label className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border bg-white text-slate-700 text-xs font-bold transition shadow-2xs ${extractingDocId === item.id ? "opacity-50 cursor-not-allowed pointer-events-none" : "hover:bg-slate-50 cursor-pointer"} ${formErrors.supporting_doc_items?.[item.id]?.file
                     ? "border-red-400 bg-red-50/30 text-red-700"
                     : "border-slate-200"
                     }`}>
@@ -1934,6 +1948,7 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
                     <span>{item.existing_file_name ? "Ganti File Berkas" : "Upload File *"}</span>
                     <input
                       type="file"
+                      disabled={extractingDocId === item.id}
                       accept=".pdf,.docx,.doc,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword"
                       className="hidden"
                       onChange={(e) => {
@@ -1949,11 +1964,12 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
                     <button
                       type="button"
                       onClick={() => handleClearVeriTextUpload(item.id)}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition shadow-2xs cursor-pointer"
+                      disabled={extractingDocId === item.id}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition shadow-2xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-rose-50"
                       title="Hapus berkas dan bersihkan seluruh metadata dokumen ini"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
-                      <span>Hapus VeriText</span>
+                      <span>Hapus</span>
                     </button>
                   )}
 
@@ -1967,13 +1983,14 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
                       {pdfPreviewUrls[item.id] && (
                         <button
                           type="button"
+                          disabled={extractingDocId === item.id}
                           onClick={() =>
                             setFullscreenPreview({
                               url: pdfPreviewUrls[item.id],
                               title: item.file?.name || "Preview Dokumen PDF",
                             })
                           }
-                          className="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-bold shadow-2xs transition cursor-pointer"
+                          className="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-bold shadow-2xs transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-blue-600"
                           title="Buka Preview PDF Layar Penuh"
                         >
                           <Eye className="h-3 w-3" />
@@ -1988,13 +2005,14 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
                       {(pdfPreviewUrls[item.id] || (item.existing_file_path && (item.existing_file_path.toLowerCase().endsWith(".pdf") || item.existing_file_name?.toLowerCase().endsWith(".pdf")))) && (
                         <button
                           type="button"
+                          disabled={extractingDocId === item.id}
                           onClick={() =>
                             setFullscreenPreview({
                               url: pdfPreviewUrls[item.id] || `${BACKEND_URL}${item.existing_file_path}`,
                               title: item.existing_file_name || "Preview Dokumen PDF",
                             })
                           }
-                          className="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold shadow-2xs transition cursor-pointer"
+                          className="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold shadow-2xs transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-emerald-600"
                           title="Buka Preview PDF Layar Penuh"
                         >
                           <Eye className="h-3 w-3" />

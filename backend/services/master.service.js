@@ -413,6 +413,43 @@ class MasterService {
 
     return await masterRepository.deleteKategori(id);
   }
+  // ===================== MASTER DOKUMEN =====================
+  async getAllDokumen(query) {
+    return await masterRepository.findAllDokumen(query);
+  }
+
+  async createDokumen(data) {
+    if (!data.nama || !data.nama.trim()) {
+      throw new Error('Nama dokumen wajib diisi!');
+    }
+    const cleanName = data.nama.trim();
+    const existing = await masterRepository.findDokumenByName(cleanName);
+    if (existing) {
+      throw new Error(`Dokumen "${cleanName}" sudah ada!`);
+    }
+    return await masterRepository.createDokumen({ nama: cleanName, is_active: data.is_active !== false });
+  }
+
+  async updateDokumen(id, data) {
+    const existing = await masterRepository.findDokumenById(id);
+    if (!existing) throw new Error('Dokumen tidak ditemukan!');
+    if (data.nama !== undefined && !data.nama.trim()) {
+      throw new Error('Nama dokumen wajib diisi!');
+    }
+    const cleanName = data.nama ? data.nama.trim() : existing.nama;
+    const duplicate = await masterRepository.findDokumenByName(cleanName, id);
+    if (duplicate) throw new Error(`Dokumen "${cleanName}" sudah digunakan!`);
+    return await masterRepository.updateDokumen(id, {
+      nama: data.nama !== undefined ? cleanName : undefined,
+      is_active: data.is_active !== undefined ? Boolean(data.is_active) : undefined,
+    });
+  }
+
+  async deleteDokumen(id) {
+    const existing = await masterRepository.findDokumenById(id);
+    if (!existing) throw new Error('Dokumen tidak ditemukan!');
+    return await masterRepository.deleteDokumen(id);
+  }
 }
 
 module.exports = new MasterService();

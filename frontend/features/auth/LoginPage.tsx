@@ -174,6 +174,53 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
   const [errorMsg, setErrorMsg] = useState("");
   const [formErrors, setFormErrors] = useState<LoginFormErrors>({});
   const [currentSlide, setCurrentSlide] = useState(0);
+  const [captchaCode, setCaptchaCode] = useState("");
+  const [captchaInput, setCaptchaInput] = useState("");
+  const captchaCanvasRef = React.useRef<HTMLCanvasElement | null>(null);
+
+  const generateCaptcha = React.useCallback(() => {
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    let code = "";
+    for (let i = 0; i < 6; i++) {
+      code += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    setCaptchaCode(code);
+    setCaptchaInput("");
+    setTimeout(() => {
+      const canvas = captchaCanvasRef.current;
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#f1f5f9";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      for (let i = 0; i < 6; i++) {
+        ctx.strokeStyle = `rgba(${Math.floor(Math.random() * 150)},${Math.floor(Math.random() * 150)},${Math.floor(Math.random() * 200)},0.45)`;
+        ctx.beginPath();
+        ctx.moveTo(Math.random() * canvas.width, Math.random() * canvas.height);
+        ctx.lineTo(Math.random() * canvas.width, Math.random() * canvas.height);
+        ctx.stroke();
+      }
+      for (let i = 0; i < 25; i++) {
+        ctx.fillStyle = `rgba(100,116,139,0.4)`;
+        ctx.fillRect(Math.random() * canvas.width, Math.random() * canvas.height, 2, 2);
+      }
+      ctx.font = "bold 22px monospace";
+      ctx.textBaseline = "middle";
+      for (let i = 0; i < code.length; i++) {
+        ctx.save();
+        ctx.translate(18 + i * 24, canvas.height / 2);
+        ctx.rotate((Math.random() - 0.5) * 0.4);
+        ctx.fillStyle = `rgb(${20 + Math.floor(Math.random() * 60)},${40 + Math.floor(Math.random() * 80)},${120 + Math.floor(Math.random() * 100)})`;
+        ctx.fillText(code[i], 0, 0);
+        ctx.restore();
+      }
+    }, 0);
+  }, []);
+
+  useEffect(() => {
+    generateCaptcha();
+  }, [generateCaptcha]);
 
   // State Lupa Password Flow (Tautan Link Reset via SMTP)
   const [isForgotModalOpen, setIsForgotModalOpen] = useState(false);
@@ -206,6 +253,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
     if (!validation.isValid) {
       setFormErrors(validation.errors);
       setErrorMsg(validation.firstError || "Harap lengkapi formulir login sesuai format yang benar.");
+      return;
+    }
+
+    if (!captchaInput.trim() || captchaInput.trim().toLowerCase() !== captchaCode.toLowerCase()) {
+      setErrorMsg("Kode CAPTCHA tidak sesuai! Silakan coba lagi.");
+      generateCaptcha();
       return;
     }
 
@@ -464,13 +517,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
                   <label className="block font-bold text-slate-800">
                     Password 
                   </label>
-                  <button
-                    type="button"
-                    onClick={handleOpenForgotModal}
-                    className="text-xs font-bold text-blue-600 hover:text-blue-700 hover:underline cursor-pointer transition"
-                  >
-                    Lupa Password?
-                  </button>
                 </div>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400">
@@ -508,6 +554,38 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
                   </p>
                 )}
               </div>
+
+              {/* Verifikasi CAPTCHA */}
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Verifikasi Keamanan (CAPTCHA)
+                </label>
+                <div className="flex items-center gap-2.5 mb-2">
+                  <canvas
+                    ref={captchaCanvasRef}
+                    width={168}
+                    height={44}
+                    className="rounded-xl border border-slate-200 bg-slate-100 select-none shrink-0"
+                  />
+                  <button
+                    type="button"
+                    onClick={generateCaptcha}
+                    className="px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-600 transition cursor-pointer"
+                    title="Muat ulang CAPTCHA"
+                  >
+                    Refresh
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  placeholder="Masukkan kode CAPTCHA di atas..."
+                  value={captchaInput}
+                  onChange={(e) => setCaptchaInput(e.target.value.toUpperCase())}
+                  maxLength={6}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/15 text-sm font-bold tracking-widest uppercase transition"
+                />
+              </div>
+
               <button
                 type="submit"
                 disabled={loading}

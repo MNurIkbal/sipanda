@@ -145,24 +145,61 @@ export const SipanduProvider: React.FC<{ children: ReactNode }> = ({ children })
     const savedToken = localStorage.getItem("sipandu_token");
     if (savedUser && savedToken) {
       try {
-        const parsedUser = JSON.parse(savedUser);
-        setCurrentUser(parsedUser);
-        setAuthToken(savedToken);
+        // Cek apakah JWT token sudah kadaluarsa
+        let isExpired = false;
+        const parts = savedToken.split(".");
+        if (parts.length === 3) {
+          const payload = JSON.parse(atob(parts[1].replace(/-/g, "+").replace(/_/g, "/")));
+          if (payload?.exp && payload.exp * 1000 <= Date.now()) {
+            isExpired = true;
+          }
+        }
+        if (isExpired) {
+          localStorage.removeItem("sipandu_user");
+          localStorage.removeItem("sipandu_token");
+          localStorage.removeItem("sipandu_refresh_token");
+          router.push("/login");
+        } else {
+          const parsedUser = JSON.parse(savedUser);
+          setCurrentUser(parsedUser);
+          setAuthToken(savedToken);
 
-        const savedNotifs = localStorage.getItem(`sipandu_notifications_${parsedUser.role}`);
-        if (savedNotifs) {
-          try {
-            setNotifications(JSON.parse(savedNotifs));
-          } catch (e) {}
+          const savedNotifs = localStorage.getItem(`sipandu_notifications_${parsedUser.role}`);
+          if (savedNotifs) {
+            try {
+              setNotifications(JSON.parse(savedNotifs));
+            } catch (e) {}
+          }
         }
       } catch (e) {
         localStorage.removeItem("sipandu_user");
         localStorage.removeItem("sipandu_token");
+        localStorage.removeItem("sipandu_refresh_token");
       }
     }
 
     setIsInitializing(false);
   }, []);
+
+  // Auto-logout otomatis saat JWT token habis masa berlakunya
+  useEffect(() => {
+    if (!authToken) return;
+    try {
+      const parts = authToken.split(".");
+      if (parts.length !== 3) return;
+      const payload = JSON.parse(atob(parts[1].replace(/-/g, "+").replace(/_/g, "/")));
+      if (!payload?.exp) return;
+      const msLeft = payload.exp * 1000 - Date.now();
+      if (msLeft <= 0) {
+        logout();
+        return;
+      }
+      const timer = setTimeout(() => {
+        logout();
+      }, msLeft);
+      return () => clearTimeout(timer);
+    } catch (e) {}
+  }, [authToken]);
 
   const fetchAllData = useCallback(async () => {
     try {
@@ -173,7 +210,11 @@ export const SipanduProvider: React.FC<{ children: ReactNode }> = ({ children })
           ppk_id: currentUser?.role === "ppk" ? currentUser?.id : undefined,
           verifikator_id: currentUser?.role === "biro_01" ? currentUser?.id : undefined,
         }),
-        sipanduApi.getStats(),
+        sipanduApi.getStats({
+          user_role: currentUser?.role,
+          ppk_id: currentUser?.role === "ppk" ? currentUser?.id : undefined,
+          verifikator_id: currentUser?.role === "biro_01" ? currentUser?.id : undefined,
+        }),
         sipanduApi.getAuditTrail(),
         sipanduApi.getUsers(),
       ]);
@@ -456,11 +497,14 @@ export const SipanduProvider: React.FC<{ children: ReactNode }> = ({ children })
   };
 
   const logout = () => {
+    const refreshToken = localStorage.getItem("sipandu_refresh_token") || undefined;
+    sipanduApi.logout(refreshToken).catch(() => {});
     setCurrentUser(null);
     setAuthToken(null);
     setNotifications([]);
     localStorage.removeItem("sipandu_user");
     localStorage.removeItem("sipandu_token");
+    localStorage.removeItem("sipandu_refresh_token");
     addToast("info", "Sesi Berakhir", "Anda telah keluar dari aplikasi SIPANDA.");
     router.push("/login");
   };

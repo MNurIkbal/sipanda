@@ -52,8 +52,8 @@ class VeriTextService {
 
     const normalized = text.replace(/\r?\n\s*:\s*/g, ': ');
     const lines = normalized.split(/[\r\n]+/);
-    for (const rawLine of lines) {
-      const line = rawLine.trim();
+    for (let idx = 0; idx < lines.length; idx++) {
+      const line = lines[idx].trim();
       if (!line) continue;
 
       if (line.startsWith('|') && line.endsWith('|')) {
@@ -84,11 +84,27 @@ class VeriTextService {
 
       const kvMatch = line.match(/^([A-Za-z0-9\s\/\.\-\(\)&_]{2,45}?)\s*[:=]\s*(.+)$/);
       if (kvMatch) {
+        if (/\([^)]*$/.test(kvMatch[1])) continue;
         const key = kvMatch[1].trim();
-        const val = kvMatch[2].trim();
+        let val = kvMatch[2].trim();
         const isRemitGarbage = /please\s*remit|permata\s*acc|indonesia\s*acc/i.test(key);
-        if (key && val && !/^https?$/i.test(key) && val.length <= 350 && !isRemitGarbage) {
-          dynamicParams[key] = val;
+        if (key && val && !/^https?$/i.test(key) && !isRemitGarbage) {
+          // Gabungkan baris lanjutan yang masih menyambung (bukan Key : Value baru, bukan tabel, dan berhenti di titik '.')
+          while (idx + 1 < lines.length) {
+            if (val.endsWith('.')) break;
+            const nextLine = lines[idx + 1].trim();
+            if (!nextLine) break;
+            if (nextLine.startsWith('|') && nextLine.endsWith('|')) break;
+            if (/^(Kepada|Yth\.?|Tembusan|di\s*-)$/i.test(nextLine)) break;
+            const nextKv = nextLine.match(/^([A-Za-z0-9\s\/\.\-\(\)&_]{2,45}?)\s*[:=]\s*(.+)$/);
+            if (nextKv && !/\([^)]*$/.test(nextKv[1]) && nextKv[1].trim().split(/\s+/).length <= 4) break;
+            if (val.length + 1 + nextLine.length > 800) break;
+            val += ' ' + nextLine;
+            idx++;
+          }
+          if (val.length <= 800) {
+            dynamicParams[key] = val;
+          }
         }
       }
     }
@@ -240,7 +256,9 @@ class VeriTextService {
       jenisDokumen = 'Invoice';
     } else if (/kuitansi|kwitansi/i.test(text) || /kuitansi|kwitansi/i.test(originalFilename)) {
       jenisDokumen = 'Kuitansi / Bukti Pembelian';
-    } else if (/surat\s+permohonan\s+pembayaran|\bspp\b/i.test(text) || /spp|permohonan\s+pembayaran/i.test(originalFilename)) {
+    } else if (/surat\s+penunjukan\s+penyedia|\bsppbj\b/i.test(text) || /sppbj/i.test(originalFilename)) {
+      jenisDokumen = 'Surat Penunjukan Penyedia Barang/Jasa (SPPBJ)';
+    } else if (/surat\s+permohonan\s+pembayaran|\bspp\b/i.test(text) || /\bspp\b|permohonan\s+pembayaran/i.test(originalFilename)) {
       jenisDokumen = 'Surat Permohonan Pembayaran (SPP)';
     } else if (/berita\s+acara\s+serah\s+terima|\bbast\b/i.test(text) || /bast/i.test(originalFilename)) {
       jenisDokumen = 'Berita Acara Serah Terima (BAST)';
@@ -469,12 +487,6 @@ class VeriTextService {
     if (approverMatch) {
       setParamIfMissing('Approved By', approverMatch[1].trim());
       setParamIfMissing('Jabatan', approverMatch[2].trim());
-    } else {
-      const genericSigner = text.match(/([A-Z][a-zA-Z\s]{2,30})\n+(Direktur|Kepala|Pimpinan|PPK|Manager|Manajer)/i);
-      if (genericSigner && !hasKey('Approved By')) {
-        setParamIfMissing('Approved By', genericSigner[1].trim());
-        if (!hasKey('Jabatan')) setParamIfMissing('Jabatan', genericSigner[2].trim());
-      }
     }
 
     // Gabungkan key-value generik dari dokumen apa pun (misal Nama, NIK, Jenis Kelamin, Tempat/Tgl Lahir, Jabatan, dsb.)
@@ -487,6 +499,22 @@ class VeriTextService {
     if (Object.keys(params).length === 0 && text.trim().length > 0) {
       params['Nama File'] = originalFilename || 'Dokumen';
       params['Ringkasan Isi Dokumen'] = text.trim().slice(0, 250);
+    }
+
+    // Identifikasi Judul Dokumen jika belum ada di params
+    if (!hasKey('Judul Dokumen')) {
+      const titleMatch = text.match(/\b(SURAT\s+PENUNJUKAN\s+PENYEDIA\s+BARANG\/JASA(?:\s*\(SPPBJ\))?|BERITA\s+ACARA\s+[A-Z\s]{3,50}|SURAT\s+PERJANJIAN|SURAT\s+PERINTAH\s+KERJA|FAKTUR\s+PAJAK|KWITANSI|INVOICE)\b/i);
+      const nomorVal = params['Nomor'] || params['Nomor Dokumen'] || nomorDokumen || '';
+      const nomorPrefixMatch = nomorVal.match(/^([A-Za-z]+)[\s\-\.\/]/);
+      if (titleMatch) {
+        params['Judul Dokumen'] = titleMatch[1].replace(/\s+/g, ' ').trim();
+      } else if (nomorPrefixMatch && nomorPrefixMatch[1].length >= 2) {
+        params['Judul Dokumen'] = nomorPrefixMatch[1].toUpperCase();
+      } else if (hasKey('Hal') || hasKey('Perihal')) {
+        params['Judul Dokumen'] = params['Hal'] || params['Perihal'];
+      } else if (jenisDokumen && jenisDokumen !== 'Dokumen Umum') {
+        params['Judul Dokumen'] = jenisDokumen;
+      }
     }
 
     return {
@@ -565,15 +593,16 @@ class VeriTextService {
           Authorization: `Bearer ${this.token}`,
         },
         body: formData,
-        signal: AbortSignal.timeout(300000),
+        signal: AbortSignal.timeout(500000),
       });      
 
       if (response.ok) {
         const json = await response.json();
-        console.log(json);
+        console.log('=== FULL VERITEXT RESPONSE ===\n', JSON.stringify(json, null, 2));
         
         if (json.success && json.extraction) {
           let rawText = json.extraction.extracted_text || json.extraction.raw_markdown || '';
+          console.log(json);
 
           // Jika API Veritext hanya mengembalikan link gambar scanned atau hanya komentar <!-- PAGE 1 --> tanpa teks OCR
           const strippedText = rawText.replace(/<!--[\s\S]*?-->/g, '').trim();
@@ -661,6 +690,10 @@ class VeriTextService {
                 meta.params[k] = String(v).trim();
               }
             });
+          }
+          const tables = json.extraction.tables || json.extraction.content?.tables || [];
+          if (Array.isArray(tables) && tables.length > 0) {
+            meta.tables = tables;
           }
           return {
             success: true,

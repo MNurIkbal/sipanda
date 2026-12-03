@@ -1,7 +1,13 @@
 const express = require('express');
 const masterController = require('../controllers/master.controller');
+const { requireRoles } = require('../middleware/rbac.middleware');
 
 const router = express.Router();
+
+router.use((req, res, next) => {
+  if (req.method === 'GET') return next();
+  return requireRoles('superadmin')(req, res, next);
+});
 
 // Master Units Routes
 router.get('/units', (req, res) => masterController.getUnits(req, res));
@@ -32,5 +38,11 @@ router.get('/kategori', (req, res) => masterController.getKategori(req, res));
 router.post('/kategori', (req, res) => masterController.createKategori(req, res));
 router.put('/kategori/:id', (req, res) => masterController.updateKategori(req, res));
 router.delete('/kategori/:id', (req, res) => masterController.deleteKategori(req, res));
+
+// Master Dokumen Routes
+router.get('/dokumen', (req, res) => masterController.getDokumen(req, res));
+router.post('/dokumen', (req, res) => masterController.createDokumen(req, res));
+router.put('/dokumen/:id', (req, res) => masterController.updateDokumen(req, res));
+router.delete('/dokumen/:id', (req, res) => masterController.deleteDokumen(req, res));
 
 module.exports = router;
