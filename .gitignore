@@ -48,3 +48,5 @@ frontend/.next
 backend/node_modules
 ind.traineddata
 CATATAN SIPANDA
+backend/.env
+frontend/.env
