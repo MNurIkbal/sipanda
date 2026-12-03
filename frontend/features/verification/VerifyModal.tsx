@@ -54,11 +54,12 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
 
   // State untuk Verifikasi Awal (Sebelum Disetujui)
   const [verifyAction, setVerifyAction] = useState<"approve" | "reject">("approve");
-  const [activeModalTab, setActiveModalTab] = useState<"verify" | "detail">("verify");
   const [selectedDetailAttIdx, setSelectedDetailAttIdx] = useState(0);
   const [selectedOfficialType, setSelectedOfficialType] = useState<"BAST" | "BAP" | "BAPP" | null>(null);
   const [officialPreviewHtml, setOfficialPreviewHtml] = useState<string>("");
   const [officialPreviewPdfUrl, setOfficialPreviewPdfUrl] = useState<string>("");
+  const [docDecisions, setDocDecisions] = useState<Record<string, "approve" | "reject">>({});
+  const [docRejectNotes, setDocRejectNotes] = useState<Record<string, string>>({});
   const [verifyMessage, setVerifyMessage] = useState("");
   const [passphrase, setPassphrase] = useState("");
   const [showPassphraseModal, setShowPassphraseModal] = useState(false);
@@ -350,13 +351,10 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
       default: return -1;
     }
   };
-
   const currentStageIndex = getStageIndex(currentDoc.status);
-
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 md:p-6 animate-fade-in overflow-hidden">
       <div className="bg-white w-[96vw] max-w-none h-[94vh] rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col">
-        {/* Header Modal */}
         <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between shrink-0 bg-slate-50/70">
           <div className="flex items-center gap-2.5">
             <div className="p-2 rounded-xl bg-blue-50 text-blue-600 border border-blue-200/60">
@@ -379,10 +377,7 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
             <XCircle className="h-5 w-5" />
           </button>
         </div>
-
-        {/* Modal Body */}
         <div className="p-6 text-xs space-y-4 overflow-y-auto flex-1">
-          {/* Ringkasan Dokumen */}
           <div className="bg-slate-50/80 p-4 rounded-xl border border-slate-200/70 space-y-2">
             <div className="font-bold text-slate-800 text-sm">{currentDoc.nama_kegiatan || currentDoc.perihal}</div>
             <div className="text-slate-500 flex flex-wrap items-center gap-x-4 gap-y-1">
@@ -391,17 +386,11 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
               <span>Nilai: <strong className="text-slate-900">Rp {Number(currentDoc.nilai_pembayaran).toLocaleString("id-ID")}</strong></span>
             </div>
             <div className="flex items-center justify-between text-xs pt-1.5 border-t border-slate-200/60 mt-1">
-              <span className="text-blue-700 font-semibold flex items-center gap-1">
-                <FileText className="h-3.5 w-3.5" />
-                {currentDoc.attachments?.length || 0} berkas dokumen terlampir
-              </span>
               <span className="inline-flex items-center px-2.5 py-0.5 rounded-full font-bold text-[11px] bg-blue-50 text-blue-800 border border-blue-200">
                 Status Saat Ini: {currentDoc.legend_status || currentDoc.status}
               </span>
             </div>
           </div>
-
-          {/* Stepper Indikator Alur Pembayaran (Jika Sudah Disetujui) */}
           {isAlreadyApproved && (
             <div className="bg-slate-50/70 p-3.5 rounded-xl border border-slate-200">
               <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2.5">
@@ -435,62 +424,77 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
             </div>
           )}
 
-          {/* ======================================================== */}
-          {/* TABS: VERIFIKASI DOKUMEN | DETAIL DOKUMEN                */}
-          {/* ======================================================== */}
-          <div className="flex items-center gap-4 border-b border-slate-200 mb-3">
-            <button
-              type="button"
-              onClick={() => setActiveModalTab("verify")}
-              className={`pb-2.5 text-xs font-bold border-b-2 transition cursor-pointer ${
-                activeModalTab === "verify"
-                  ? "border-blue-600 text-blue-600"
-                  : "border-transparent text-slate-500 hover:text-slate-800"
-              }`}
-            >
-              Verifikasi Dokumen
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveModalTab("detail")}
-              className={`pb-2.5 text-xs font-bold border-b-2 transition cursor-pointer ${
-                activeModalTab === "detail"
-                  ? "border-blue-600 text-blue-600"
-                  : "border-transparent text-slate-500 hover:text-slate-800"
-              }`}
-            >
-              Detail Dokumen ({(currentDoc.attachments || []).length + (currentDoc.bast_generated ? 1 : 0) + (currentDoc.bap_generated ? 1 : 0) + (currentDoc.bapp_generated ? 1 : 0)} Berkas)
-            </button>
-          </div>
-
-          {activeModalTab === "detail" ? (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 pt-1">
+          {!isAlreadyApproved ? (
+            <div className="space-y-4 pt-1">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
               <div className="lg:col-span-4 space-y-2">
                 <h4 className="font-bold text-slate-800 text-xs mb-2">Daftar Berkas Terlampir</h4>
                 {(currentDoc.attachments || []).length === 0 ? (
                   <p className="text-xs text-slate-400 italic">Belum ada berkas terlampir.</p>
                 ) : (
-                  (currentDoc.attachments || []).map((att: any, idx: number) => (
-                    <div
-                      key={att.id || idx}
-                      onClick={() => {
-                        setSelectedOfficialType(null);
-                        setSelectedDetailAttIdx(idx);
-                      }}
-                      className={`p-3 rounded-xl border text-xs cursor-pointer transition ${
-                        selectedOfficialType === null && selectedDetailAttIdx === idx
-                          ? "bg-blue-50/70 border-blue-500 ring-1 ring-blue-500/30"
-                          : "bg-white border-slate-200 hover:border-blue-300"
-                      }`}
-                    >
-                      <p className="font-bold text-slate-800 truncate">
-                        {/sppbj/i.test(att.file_name || "")
-                          ? "Surat Penunjukan Penyedia Barang/Jasa (SPPBJ)"
-                          : att.document_type || att.file_name}
-                      </p>
-                      <p className="text-[11px] text-slate-500 truncate mt-0.5">{att.file_name}</p>
-                    </div>
-                  ))
+                  (currentDoc.attachments || []).map((att: any, idx: number) => {
+                    const docKey = `att_${att.id || idx}`;
+                    const decision = docDecisions[docKey] || "approve";
+                    return (
+                      <div
+                        key={att.id || idx}
+                        onClick={() => {
+                          setSelectedOfficialType(null);
+                          setSelectedDetailAttIdx(idx);
+                        }}
+                        className={`p-3 rounded-xl border text-xs cursor-pointer transition space-y-2 ${
+                          selectedOfficialType === null && selectedDetailAttIdx === idx
+                            ? "bg-blue-50/70 border-blue-500 ring-1 ring-blue-500/30"
+                            : "bg-white border-slate-200 hover:border-blue-300"
+                        }`}
+                      >
+                        <div>
+                          <p className="font-bold text-slate-800 truncate">
+                            {/sppbj/i.test(att.file_name || "")
+                              ? "SPPBJ"
+                              : att.document_type || att.file_name}
+                          </p>
+                          <p className="text-[11px] text-slate-500 truncate mt-0.5">{att.file_name}</p>
+                        </div>
+                        <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                          <button
+                            type="button"
+                            onClick={() => setDocDecisions((prev) => ({ ...prev, [docKey]: "approve" }))}
+                            className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition cursor-pointer ${
+                              decision === "approve"
+                                ? "bg-emerald-600 text-white border-emerald-600"
+                                : "bg-white text-slate-600 border-slate-200 hover:bg-emerald-50"
+                            }`}
+                          >
+                            Disetujui
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDocDecisions((prev) => ({ ...prev, [docKey]: "reject" }))}
+                            className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition cursor-pointer ${
+                              decision === "reject"
+                                ? "bg-rose-600 text-white border-rose-600"
+                                : "bg-white text-slate-600 border-slate-200 hover:bg-rose-50"
+                            }`}
+                          >
+                            Ditolak
+                          </button>
+                        </div>
+                        {decision === "reject" && (
+                          <input
+                            type="text"
+                            value={docRejectNotes[docKey] || ""}
+                            onClick={(e) => e.stopPropagation()}
+                            onChange={(e) =>
+                              setDocRejectNotes((prev) => ({ ...prev, [docKey]: e.target.value }))
+                            }
+                            placeholder="Komentar penolakan dokumen ini..."
+                            className="w-full px-2.5 py-1.5 rounded-lg border border-rose-200 bg-white text-[11px] text-slate-700 focus:outline-none focus:border-rose-400"
+                          />
+                        )}
+                      </div>
+                    );
+                  })
                 )}
 
                 {(currentDoc.bast_generated || currentDoc.bap_generated || currentDoc.bapp_generated) && (
@@ -504,46 +508,88 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
                       ] as const
                     )
                       .filter((o) => o.generated)
-                      .map((official) => (
-                        <div
-                          key={official.type}
-                          onClick={async () => {
-                            setSelectedOfficialType(official.type);
-                            const signedPath =
-                              official.type === "BAST"
-                                ? (currentDoc as any).bast_signed_file
-                                : official.type === "BAP"
-                                ? (currentDoc as any).bap_signed_file
-                                : (currentDoc as any).bapp_signed_file;
-                            if (signedPath) {
-                              setOfficialPreviewPdfUrl(`${process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:5000"}${signedPath}`);
-                              setOfficialPreviewHtml("");
-                            } else {
-                              setOfficialPreviewPdfUrl("");
-                              const html = await getOfficialDocHtml(currentDoc, official.type, official.data);
-                              setOfficialPreviewHtml(
-                                html
-                                  .replace(/<script[\s\S]*?<\/script>/gi, "")
-                                  .replace(/<body([^>]*)>/i, '<body$1 style="padding:28px 36px;box-sizing:border-box;">')
-                              );
-                            }
-                          }}
-                          className={`p-3 rounded-xl border text-xs cursor-pointer transition ${
-                            selectedOfficialType === official.type
-                              ? "bg-blue-50/70 border-blue-500 ring-1 ring-blue-500/30"
-                              : "bg-white border-slate-200 hover:border-blue-300"
-                          }`}
-                        >
-                          <p className="font-bold text-slate-800 truncate">{official.label}</p>
-                          <p className="text-[11px] text-emerald-600 font-semibold mt-0.5">Dokumen resmi tersedia</p>
-                        </div>
-                      ))}
+                      .map((official) => {
+                        const docKey = `official_${official.type}`;
+                        const decision = docDecisions[docKey] || "approve";
+                        return (
+                          <div
+                            key={official.type}
+                            onClick={async () => {
+                              setSelectedOfficialType(official.type);
+                              const signedPath =
+                                official.type === "BAST"
+                                  ? (currentDoc as any).bast_signed_file
+                                  : official.type === "BAP"
+                                  ? (currentDoc as any).bap_signed_file
+                                  : (currentDoc as any).bapp_signed_file;
+                              if (signedPath) {
+                                setOfficialPreviewPdfUrl(`${process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:5000"}${signedPath}`);
+                                setOfficialPreviewHtml("");
+                              } else {
+                                setOfficialPreviewPdfUrl("");
+                                const html = await getOfficialDocHtml(currentDoc, official.type, official.data);
+                                setOfficialPreviewHtml(
+                                  html
+                                    .replace(/<script[\s\S]*?<\/script>/gi, "")
+                                    .replace(/<body([^>]*)>/i, '<body$1 style="padding:28px 36px;box-sizing:border-box;">')
+                                );
+                              }
+                            }}
+                            className={`p-3 rounded-xl border text-xs cursor-pointer transition space-y-2 ${
+                              selectedOfficialType === official.type
+                                ? "bg-blue-50/70 border-blue-500 ring-1 ring-blue-500/30"
+                                : "bg-white border-slate-200 hover:border-blue-300"
+                            }`}
+                          >
+                            <div>
+                              <p className="font-bold text-slate-800 truncate">{official.label}</p>
+                              <p className="text-[11px] text-emerald-600 font-semibold mt-0.5">Dokumen resmi tersedia</p>
+                            </div>
+                            <div className="flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+                              <button
+                                type="button"
+                                onClick={() => setDocDecisions((prev) => ({ ...prev, [docKey]: "approve" }))}
+                                className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition cursor-pointer ${
+                                  decision === "approve"
+                                    ? "bg-emerald-600 text-white border-emerald-600"
+                                    : "bg-white text-slate-600 border-slate-200 hover:bg-emerald-50"
+                                }`}
+                              >
+                                Disetujui
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setDocDecisions((prev) => ({ ...prev, [docKey]: "reject" }))}
+                                className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition cursor-pointer ${
+                                  decision === "reject"
+                                    ? "bg-rose-600 text-white border-rose-600"
+                                    : "bg-white text-slate-600 border-slate-200 hover:bg-rose-50"
+                                }`}
+                              >
+                                Ditolak
+                              </button>
+                            </div>
+                            {decision === "reject" && (
+                              <input
+                                type="text"
+                                value={docRejectNotes[docKey] || ""}
+                                onClick={(e) => e.stopPropagation()}
+                                onChange={(e) =>
+                                  setDocRejectNotes((prev) => ({ ...prev, [docKey]: e.target.value }))
+                                }
+                                placeholder="Komentar penolakan dokumen ini..."
+                                className="w-full px-2.5 py-1.5 rounded-lg border border-rose-200 bg-white text-[11px] text-slate-700 focus:outline-none focus:border-rose-400"
+                              />
+                            )}
+                          </div>
+                        );
+                      })}
                   </div>
                 )}
               </div>
               <div className="lg:col-span-8">
                 {selectedOfficialType !== null ? (
-                  <div className="rounded-xl bg-slate-800 border border-slate-700 overflow-hidden flex flex-col h-[560px]">
+                  <div className="rounded-xl bg-slate-800 border border-slate-700 overflow-hidden flex flex-col h-[800px]">
                     <div className="px-3.5 py-2 bg-slate-900 text-slate-200 text-[11px] flex items-center justify-between">
                       <span className="font-semibold truncate">{selectedOfficialType}.pdf</span>
                       <span className="text-[10px] text-slate-400">1 / 1</span>
@@ -571,8 +617,7 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
                     ([, v]) => v !== null && v !== undefined && String(v).trim() !== ""
                   );
                   return (
-                    <div className="grid grid-cols-1 xl:grid-cols-12 gap-4">
-                      <div className="xl:col-span-6 rounded-xl bg-slate-800 border border-slate-700 overflow-hidden flex flex-col h-[560px]">
+                    <div className="rounded-xl bg-slate-800 border border-slate-700 overflow-hidden flex flex-col h-[800px]">
                         <div className="px-3.5 py-2 bg-slate-900 text-slate-200 text-[11px] flex items-center justify-between">
                           <span className="font-semibold truncate">{att.file_name}</span>
                           <a href={fileUrl} target="_blank" rel="noreferrer" download className="text-blue-400 hover:underline font-bold shrink-0">
@@ -604,35 +649,34 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
                           </div>
                         )}
                       </div>
-                      <div className="xl:col-span-6 rounded-xl border border-slate-200 bg-white p-4 h-[560px] overflow-y-auto">
-                        <div className="flex items-center justify-between pb-2.5 mb-3 border-b border-slate-200">
-                          <span className="font-extrabold text-xs text-slate-800">Informasi Dokumen</span>
-                          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
-                            {metaEntries.length} data
-                          </span>
-                        </div>
-                        {metaEntries.length === 0 ? (
-                          <p className="text-xs text-slate-400 italic">Tidak ada data teridentifikasi.</p>
-                        ) : (
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                            {metaEntries.map(([k, v]) => (
-                              <div key={k} className="bg-slate-50/70 p-2.5 rounded-lg border border-slate-200/70">
-                                <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">{k}</span>
-                                <span className="text-xs font-bold text-slate-800 mt-0.5 block break-words">{String(v)}</span>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    </div>
                   );
                 })()}
               </div>
             </div>
-          ) : !isAlreadyApproved ? (
-            <div className="space-y-4 pt-1">
-              {/* Checklist Kelengkapan Dokumen Berdasarkan Relasi Master Data */}
-              <div className="border border-slate-200 rounded-xl p-4 bg-slate-50/50 space-y-3">
+              {/* Daftar Referensi Kelengkapan Dokumen (Tanpa Checklist) */}
+              <div className="border border-slate-200 rounded-xl p-4 bg-slate-50/50 space-y-2.5">
+                <div className="flex items-center justify-between border-b border-slate-200/80 pb-2">
+                  <div className="flex items-center gap-2 text-slate-800 font-bold text-xs md:text-sm">
+                    <FileCheck2 className="h-4 w-4 text-blue-600" />
+                    <span>Daftar Referensi Kelengkapan Dokumen ({requiredDocs.length})</span>
+                  </div>
+                  {loadingMaster && (
+                    <span className="text-slate-400 text-[11px] animate-pulse">Memuat master dokumen...</span>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {requiredDocs.map((docName, idx) => (
+                    <span
+                      key={idx}
+                      className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-medium text-slate-700"
+                    >
+                      {docName}
+                    </span>
+                  ))}
+                </div>
+              </div>
+              {false && (
+                <div className="border border-slate-200 rounded-xl p-4 bg-slate-50/50 space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200/80 pb-2.5">
                   <div className="flex items-center gap-2 text-slate-800 font-bold text-xs md:text-sm">
                     <FileCheck2 className="h-4 w-4 text-blue-600" />
@@ -696,6 +740,7 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
                   })}
                 </div>
               </div>
+              )}
 
               {/* Status Keputusan Otomatis dari Hasil Checklist */}
               <div className="flex items-center justify-between p-3.5 rounded-xl border bg-slate-50 border-slate-200">
