@@ -239,6 +239,14 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
       autoRejectMsg = verifyMessage.trim();
     }
 
+    const hasMissingRejectNote = Object.entries(docDecisions).some(
+      ([key, decision]) => decision === "reject" && !(docRejectNotes[key] || "").trim()
+    );
+    if (hasMissingRejectNote) {
+      setFieldError("Komentar penolakan wajib diisi untuk setiap dokumen yang ditolak.");
+      return;
+    }
+
     const validation = verifyDocumentSchema.validate({
       action: verifyAction,
       pesan: autoRejectMsg,
@@ -423,7 +431,6 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
               </div>
             </div>
           )}
-
           {!isAlreadyApproved ? (
             <div className="space-y-4 pt-1">
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
@@ -481,15 +488,16 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
                           </button>
                         </div>
                         {decision === "reject" && (
-                          <input
-                            type="text"
+                          <textarea
+                            rows={2}
                             value={docRejectNotes[docKey] || ""}
                             onClick={(e) => e.stopPropagation()}
-                            onChange={(e) =>
-                              setDocRejectNotes((prev) => ({ ...prev, [docKey]: e.target.value }))
-                            }
-                            placeholder="Komentar penolakan dokumen ini..."
-                            className="w-full px-2.5 py-1.5 rounded-lg border border-rose-200 bg-white text-[11px] text-slate-700 focus:outline-none focus:border-rose-400"
+                            onChange={(e) => {
+                              setDocRejectNotes((prev) => ({ ...prev, [docKey]: e.target.value }));
+                              if (fieldError) setFieldError(null);
+                            }}
+                            placeholder="Komentar penolakan dokumen ini (wajib diisi)..."
+                            className="w-full px-2.5 py-1.5 rounded-lg border border-rose-200 bg-white text-[11px] text-slate-700 focus:outline-none focus:border-rose-400 resize-y"
                           />
                         )}
                       </div>
@@ -570,15 +578,16 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
                               </button>
                             </div>
                             {decision === "reject" && (
-                              <input
-                                type="text"
+                              <textarea
+                                rows={2}
                                 value={docRejectNotes[docKey] || ""}
                                 onClick={(e) => e.stopPropagation()}
-                                onChange={(e) =>
-                                  setDocRejectNotes((prev) => ({ ...prev, [docKey]: e.target.value }))
-                                }
-                                placeholder="Komentar penolakan dokumen ini..."
-                                className="w-full px-2.5 py-1.5 rounded-lg border border-rose-200 bg-white text-[11px] text-slate-700 focus:outline-none focus:border-rose-400"
+                                onChange={(e) => {
+                                  setDocRejectNotes((prev) => ({ ...prev, [docKey]: e.target.value }));
+                                  if (fieldError) setFieldError(null);
+                                }}
+                                placeholder="Komentar penolakan dokumen ini (wajib diisi)..."
+                                className="w-full px-2.5 py-1.5 rounded-lg border border-rose-200 bg-white text-[11px] text-slate-700 focus:outline-none focus:border-rose-400 resize-y"
                               />
                             )}
                           </div>
