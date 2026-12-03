@@ -28,12 +28,9 @@ async function run() {
     `);
     console.log('✅ Unique index idx_users_unique_delegate_for verified');
 
-    // 4. Pastikan full_name juga memiliki indeks/aturan unique jika diminta
-    await db.query(`
-      CREATE UNIQUE INDEX IF NOT EXISTS idx_users_unique_full_name 
-      ON users (LOWER(TRIM(full_name)));
-    `);
-    console.log('✅ Unique index idx_users_unique_full_name verified');
+    // 4. Hapus unique index pada full_name (email tetap unique)
+    await db.query(`DROP INDEX IF EXISTS idx_users_unique_full_name;`);
+    console.log('✅ Unique index idx_users_unique_full_name dropped');
 
     const cols = await db.query("SELECT column_name, data_type FROM information_schema.columns WHERE table_name = 'users'");
     console.log('Columns of users:', cols.rows.map(c => c.column_name));
