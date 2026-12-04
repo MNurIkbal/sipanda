@@ -7,6 +7,7 @@ const AdmZip = require('adm-zip');
 const path = require('path');
 const fs = require('fs');
 const config = require('../config/app.config');
+const db = require('../config/db');
 
 class DocumentService {
   async getAllDocuments(filters) {
@@ -127,42 +128,87 @@ class DocumentService {
     return newDoc;
   }
 
-  async verifyDocument(id, { action, pesan, verifier_name, verifier_role, verifier_id, passphrase }) {
+  async verifyDocument(id, { action, pesan, verifier_name, verifier_role, verifier_id, passphrase, attachment_decisions, official_decisions }) {
     const doc = await documentRepository.findById(id);
     if (!doc) throw new Error('Dokumen tidak ditemukan!');
 
-    // Validasi Passphrase Biro 01 / Delegate jika disediakan id verifikator atau dicari dari akun biro_01 / delegate
-    if (verifier_id || verifier_role === 'biro_01' || verifier_role === 'delegate') {
-      let verifierUser = null;
-      if (verifier_id) {
-        verifierUser = await userRepository.findById(verifier_id);
-      }
-      if (!verifierUser && verifier_name) {
-        verifierUser = await userRepository.findByEmail(verifier_name);
-      }
-
-      // Jika role adalah delegate dan punya delegate_for_user_id, gunakan passphrase akun Biro 01 yang didelegasikan atau passphrase akun sendiri
-      let targetPassphraseUser = verifierUser;
-      if (verifierUser && verifierUser.role === 'delegate' && verifierUser.delegate_for_user_id) {
-        const delegateOwner = await userRepository.findById(verifierUser.delegate_for_user_id);
-        if (delegateOwner && delegateOwner.passphrase) {
-          targetPassphraseUser = delegateOwner;
-        }
-      }
-
-      // Validasi passphrase dinonaktifkan sesuai permintaan user
-    }
-
     const prevStatus = doc.status;
 
-    if (action === 'approve') {
+    // Simpan status verifikasi per-attachment jika dikirim
+    if (Array.isArray(attachment_decisions)) {
+      for (const dec of attachment_decisions) {
+        if (dec && dec.id && (dec.status === 'approved' || dec.status === 'rejected')) {
+          await documentRepository.updateAttachment(Number(dec.id), {
+            verification_status: dec.status,
+            verification_note: dec.status === 'rejected' ? (dec.note || '').trim() : '',
+          });
+        }
+      }
+    }
+
+    // Simpan status verifikasi berkas resmi (BAST, BAP, BAPP)
+    const nextOfficialVerif = { ...(doc.official_docs_verification || {}) };
+    if (official_decisions && typeof official_decisions === 'object') {
+      for (const [offType, dec] of Object.entries(official_decisions)) {
+        if (dec && (dec.status === 'approved' || dec.status === 'rejected')) {
+          nextOfficialVerif[offType] = {
+            status: dec.status,
+            note: dec.status === 'rejected' ? String(dec.note || '').trim() : '',
+          };
+        }
+      }
+    }
+
+    const refreshedDoc = await documentRepository.findById(id);
+    const attachments = refreshedDoc?.attachments || [];
+    const hasRejectedAtt = attachments.some((a) => a.verification_status === 'rejected');
+    const hasRejectedOfficial = ['BAST', 'BAP', 'BAPP'].some(
+      (t) =>
+        (t === 'BAST' ? refreshedDoc.bast_generated : t === 'BAP' ? refreshedDoc.bap_generated : refreshedDoc.bapp_generated) &&
+        nextOfficialVerif[t]?.status === 'rejected'
+    );
+
+    const effectiveAction = action === 'process' ? 'process' : (hasRejectedAtt || hasRejectedOfficial || action === 'reject') ? 'reject' : 'approve';
+
+    if (effectiveAction === 'approve') {
+      // Cek kelengkapan terhadap seluruh master_dokumen
+      const mdRes = await db.query('SELECT nama FROM master_dokumen');
+      const masterNames = mdRes.rows.map((r) => String(r.nama || '').trim().toLowerCase()).filter(Boolean);
+      const approvedMasterSet = new Set();
+
+      const approvedAtts = attachments.filter((a) => a.verification_status === 'approved' || !Array.isArray(attachment_decisions));
+      for (const att of approvedAtts) {
+        const dt = String(att.document_type || '').trim().toLowerCase();
+        if (!dt) continue;
+        const matched = masterNames.find((m) => m === dt || m.includes(dt) || dt.includes(m));
+        if (matched) approvedMasterSet.add(matched);
+      }
+
+      if (refreshedDoc.bast_generated && nextOfficialVerif.BAST?.status !== 'rejected') {
+        const matched = masterNames.find((m) => m.includes('bast') || m.includes('serah terima'));
+        if (matched) approvedMasterSet.add(matched);
+      }
+      if (refreshedDoc.bap_generated && nextOfficialVerif.BAP?.status !== 'rejected') {
+        const matched = masterNames.find((m) => (m.includes('bap') && !m.includes('bapp')) || m.includes('berita acara pembayaran'));
+        if (matched) approvedMasterSet.add(matched);
+      }
+      if (refreshedDoc.bapp_generated && nextOfficialVerif.BAPP?.status !== 'rejected') {
+        const matched = masterNames.find((m) => m.includes('bapp') || m.includes('penyelesaian pekerjaan'));
+        if (matched) approvedMasterSet.add(matched);
+      }
+
+      const isAllMasterComplete = masterNames.length > 0 && approvedMasterSet.size >= masterNames.length;
+      const targetStatus = isAllMasterComplete ? 'done' : 'lengkap_valid';
+      const targetLegend = isAllMasterComplete ? 'Selesai (Done)' : 'Disetujui';
+
       const updated = await documentRepository.update(id, {
-        status: 'lengkap_valid',
-        legend_status: 'Disetujui',
+        status: targetStatus,
+        legend_status: targetLegend,
         legend_color: 'emerald',
-        catatan_verifikasi: pesan || 'Dokumen telah disetujui oleh Biro 01.',
+        catatan_verifikasi: pesan || (isAllMasterComplete ? 'Seluruh dokumen master lengkap dan disetujui Biro 01.' : 'Berkas disetujui sebagian oleh Biro 01 (Menunggu kelengkapan cicilan berikutnya).'),
         tanggal_verifikasi: new Date(),
         verified_by_id: verifier_id ? parseInt(verifier_id) : null,
+        official_docs_verification: JSON.stringify(nextOfficialVerif),
       });
 
       await auditService.log({
@@ -171,14 +217,25 @@ class DocumentService {
         user_name: verifier_name || 'Biro 01 Keuangan',
         user_role: verifier_role || 'biro_01',
         action: 'VERIFY_APPROVE',
-        description: `Menyetujui dokumen ${doc.nomor_surat}. Status: Disetujui. Catatan: ${pesan || 'Lengkap & Valid'}`,
+        description: `Menyetujui dokumen ${doc.nomor_surat}. Status: ${targetLegend} (${approvedMasterSet.size}/${masterNames.length} dokumen master). Catatan: ${pesan || 'Lengkap & Valid'}`,
         previous_status: prevStatus,
-        new_status: 'lengkap_valid',
+        new_status: targetStatus,
       });
 
       return updated;
-    } else if (action === 'reject') {
-      const rejectNote = pesan && pesan.trim() !== '' ? pesan.trim() : 'Dokumen belum memenuhi kelengkapan berkas dan dikembalikan.';
+    } else if (effectiveAction === 'reject') {
+      const rejectedLines = [];
+      attachments
+        .filter((a) => a.verification_status === 'rejected')
+        .forEach((a) => rejectedLines.push(`- ${a.document_type || a.file_name}: ${a.verification_note || 'Perlu diperbaiki'}`));
+      ['BAST', 'BAP', 'BAPP'].forEach((t) => {
+        if (nextOfficialVerif[t]?.status === 'rejected') {
+          rejectedLines.push(`- ${t}: ${nextOfficialVerif[t]?.note || 'Perlu diperbaiki'}`);
+        }
+      });
+
+      const autoDetail = rejectedLines.length > 0 ? `Dokumen ditolak:\n${rejectedLines.join('\n')}` : '';
+      const rejectNote = (pesan && pesan.trim()) || autoDetail || 'Dokumen belum memenuhi kelengkapan berkas dan dikembalikan.';
 
       const updated = await documentRepository.update(id, {
         status: 'dikembalikan',
@@ -188,6 +245,7 @@ class DocumentService {
         catatan_verifikasi: 'Ditolak oleh Biro 01',
         tanggal_verifikasi: new Date(),
         verified_by_id: verifier_id ? parseInt(verifier_id) : null,
+        official_docs_verification: JSON.stringify(nextOfficialVerif),
       });
 
       await auditService.log({
@@ -202,7 +260,7 @@ class DocumentService {
       });
 
       return updated;
-    } else if (action === 'process') {
+    } else if (effectiveAction === 'process') {
       const updated = await documentRepository.update(id, {
         status: 'review',
         legend_status: 'Review',
@@ -464,9 +522,9 @@ class DocumentService {
     const doc = await documentRepository.findById(id);
     if (!doc) throw new Error('Dokumen tidak ditemukan!');
 
-    // Aturan Kunci: Jika dokumen sudah dikirim ke Biro 01 atau disetujui, tidak boleh diedit (kecuali status draft atau ditolak)
-    if (doc.status !== 'draft' && doc.status !== 'dikembalikan' && doc.status !== 'ditolak') {
-      throw new Error(`Dokumen ${doc.nomor_surat} berstatus "${doc.legend_status || doc.status}" dan telah dikunci sehingga tidak dapat diedit.`);
+    // Aturan Kunci: PPK hanya diblokir jika dokumen sudah berstatus done (lengkap keseluruhan)
+    if (doc.status === 'done' && bodyData.user_role !== 'biro_01' && bodyData.user_role !== 'superadmin') {
+      throw new Error(`Dokumen ${doc.nomor_surat} sudah berstatus Done dan tidak dapat diedit oleh PPK.`);
     }
 
     const {
@@ -515,7 +573,14 @@ class DocumentService {
       updatePayload.catatan_perbaikan = bodyData.catatan_perbaikan.trim();
     }
 
-    // Update metadata dokumen pendukung yang sudah ada di database
+    if (bodyData.status === 'review') {
+      updatePayload.status = 'review';
+      updatePayload.legend_status = 'Review';
+      updatePayload.legend_color = 'blue';
+      updatePayload.catatan_revisi = null;
+    }
+
+    // Update metadata dokumen pendukung yang sudah ada di database (lewati yg sudah disetujui Biro 01)
     if (bodyData.existing_attachments) {
       let existingList = [];
       try {
@@ -527,6 +592,10 @@ class DocumentService {
       if (Array.isArray(existingList)) {
         for (const item of existingList) {
           if (item && item.id) {
+            const dbAtt = await documentRepository.findAttachmentById(Number(item.id));
+            if (dbAtt && dbAtt.verification_status === 'approved' && user_role !== 'biro_01' && user_role !== 'superadmin') {
+              continue; // Dokumen pendukung yg sudah disetujui Biro 01 terkunci untuk PPK
+            }
             const paramsObj = item.params || item.metadata;
             await documentRepository.updateAttachment(Number(item.id), {
               document_type: item.document_type || item.jenis_dokumen,
@@ -543,7 +612,7 @@ class DocumentService {
       }
     }
 
-    // Tambah berkas baru jika ada yang diupload saat edit
+    // Tambah atau ganti berkas jika ada yang diupload saat edit
     if (files && files.length > 0) {
       let metaList = [];
       try {
@@ -553,33 +622,60 @@ class DocumentService {
       } catch (e) {}
 
       // Watermark semua berkas baru hasil revisi
-    const uploaderName = user_name || 'Petugas';
-    for (const file of files) {
-      if (file.path) {
-        await applyWatermarkToFile(file.path, uploaderName);
+      const uploaderName = user_name || 'Petugas';
+      for (const file of files) {
+        if (file.path) {
+          await applyWatermarkToFile(file.path, uploaderName);
+        }
       }
-    }
 
-    const newAttachments = files.map((file, idx) => {
+      const brandNewAttachments = [];
+      for (let idx = 0; idx < files.length; idx++) {
+        const file = files[idx];
         const meta = metaList[idx] || {};
         const paramsObj = meta.params || meta.metadata || {};
-        return {
-          file_name: file.originalname,
-          file_path: `/uploads/${file.filename}`,
-          file_size: file.size,
-          mime_type: file.mimetype,
-          document_type: meta.document_type || meta.jenis_dokumen || 'Dokumen Pendukung Tambahan',
-          nomor_dokumen: meta.nomor_dokumen || '-',
-          tanggal_dokumen: meta.tanggal_dokumen || meta.tanggal || null,
-          nilai_pembayaran: Number(meta.nilai_pembayaran) || 0,
-          uraian: meta.uraian || '',
-          nama_perusahaan: meta.nama_perusahaan || '',
-          params: paramsObj,
-          metadata: paramsObj,
-        };
-      });
+        if (meta.replace_attachment_id) {
+          const existingAtt = await documentRepository.findAttachmentById(Number(meta.replace_attachment_id));
+          if (existingAtt && existingAtt.verification_status === 'approved' && user_role !== 'biro_01' && user_role !== 'superadmin') {
+            continue;
+          }
+          await documentRepository.updateAttachment(Number(meta.replace_attachment_id), {
+            file_name: file.originalname,
+            file_path: `/uploads/${file.filename}`,
+            file_size: file.size,
+            mime_type: file.mimetype,
+            document_type: meta.document_type || meta.jenis_dokumen || existingAtt?.document_type || 'Dokumen Pendukung',
+            nomor_dokumen: meta.nomor_dokumen || '-',
+            tanggal_dokumen: meta.tanggal_dokumen || meta.tanggal || null,
+            nilai_pembayaran: Number(meta.nilai_pembayaran) || 0,
+            uraian: meta.uraian || '',
+            nama_perusahaan: meta.nama_perusahaan || '',
+            params: paramsObj,
+            metadata: paramsObj,
+            verification_status: 'pending',
+            verification_note: '',
+          });
+        } else {
+          brandNewAttachments.push({
+            file_name: file.originalname,
+            file_path: `/uploads/${file.filename}`,
+            file_size: file.size,
+            mime_type: file.mimetype,
+            document_type: meta.document_type || meta.jenis_dokumen || 'Dokumen Pendukung Tambahan',
+            nomor_dokumen: meta.nomor_dokumen || '-',
+            tanggal_dokumen: meta.tanggal_dokumen || meta.tanggal || null,
+            nilai_pembayaran: Number(meta.nilai_pembayaran) || 0,
+            uraian: meta.uraian || '',
+            nama_perusahaan: meta.nama_perusahaan || '',
+            params: paramsObj,
+            metadata: paramsObj,
+          });
+        }
+      }
 
-      await documentRepository.addAttachments(id, newAttachments);
+      if (brandNewAttachments.length > 0) {
+        await documentRepository.addAttachments(id, brandNewAttachments);
+      }
     }
 
     const updated = await documentRepository.update(id, updatePayload);
@@ -599,6 +695,11 @@ class DocumentService {
   }
 
   async deleteAttachment(attachmentId, { user_name, user_role } = {}) {
+    const existing = await documentRepository.findAttachmentById(attachmentId);
+    if (!existing) throw new Error('Dokumen pendukung tidak ditemukan atau telah dihapus!');
+    if (existing.verification_status === 'approved' && user_role !== 'biro_01' && user_role !== 'superadmin') {
+      throw new Error('Dokumen pendukung ini sudah disetujui Biro 01 dan terkunci sehingga tidak dapat dihapus.');
+    }
     const deleted = await documentRepository.deleteAttachment(attachmentId);
     if (!deleted) throw new Error('Dokumen pendukung tidak ditemukan atau telah dihapus!');
 

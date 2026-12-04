@@ -25,6 +25,14 @@ export const sipanduApi = {
     });
     return res.json();
   },
+  refreshToken: async (refresh_token: string) => {
+    const res = await fetch(`${API_BASE}/auth/refresh-token`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh_token }),
+    });
+    return res.json();
+  },
   logout: async (refresh_token?: string) => {
     const res = await fetch(`${API_BASE}/auth/logout`, {
       method: "POST",
@@ -151,7 +159,7 @@ export const sipanduApi = {
     });
     return res.json();
   },
-  verifyDocument: async (id: number, payload: { action: string; pesan?: string; verifier_name?: string; verifier_role?: string; verifier_id?: string; passphrase?: string }) => {
+  verifyDocument: async (id: number, payload: { action: string; pesan?: string; verifier_name?: string; verifier_role?: string; verifier_id?: string; passphrase?: string; attachment_decisions?: any[]; official_decisions?: Record<string, any> }) => {
     const res = await fetch(`${API_BASE}/documents/${id}/verify`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },

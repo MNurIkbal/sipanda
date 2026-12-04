@@ -349,7 +349,7 @@ export const GenerateOfficialDocModal: React.FC<GenerateOfficialDocModalProps> =
       setPihak1Nama(savedData.pihak1Nama || savedData.ttdKiriNama || "");
       setTtdKiriNama(savedData.ttdKiriNama || savedData.pihak1Nama || "");
 
-      const ttdKananInst = savedData.ttdKananInstansi || (type === "BAP" ? (kwitansiTtdKananInstansi || invoiceTtdKananInstansi) : invoiceTtdKananInstansi) || "";
+      const ttdKananInst = savedData.ttdKananInstansi || (type === "BAP" ? (kwitansiTtdKananInstansi || invoiceTtdKananInstansi) : invoiceTtdKananInstansi) || savedData.instansiPenerima || (doc as any).pihak_eksternal || "";
       const ttdKananJab = savedData.ttdKananJabatan || (type === "BAP" ? (kwitansiTtdKananJabatan || invoiceTtdKananJabatan) : invoiceTtdKananJabatan) || "Direktur";
       const ttdKananNm = savedData.ttdKananNama || (type === "BAP" ? (kwitansiTtdKananNama || invoiceTtdKananNama) : invoiceTtdKananNama) || "";
 
@@ -1589,7 +1589,6 @@ export const GenerateOfficialDocModal: React.FC<GenerateOfficialDocModalProps> =
             </div>
           </div>
 
-          {/* Bagian 3: Dasar & Detail Pekerjaan */}
           {docType === "BAST" ? (
             <div className="rounded-xl border border-slate-200 p-4 bg-slate-50/50 space-y-3">
               <h3 className="font-extrabold text-slate-900 text-xs tracking-wide uppercase flex items-center gap-2">
@@ -1679,8 +1678,6 @@ export const GenerateOfficialDocModal: React.FC<GenerateOfficialDocModalProps> =
                 <span className="h-2 w-2 rounded-full bg-emerald-600"></span>
                 3. Dasar Pembayaran & Rincian Pembayaran (BAP)
               </h3>
-
-              {/* Dasar-dasar Berdasarkan hal-hal sebagai berikut */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <label className="block font-bold text-slate-700">
@@ -1733,8 +1730,6 @@ export const GenerateOfficialDocModal: React.FC<GenerateOfficialDocModalProps> =
                 ))}
                 {errors.bapDasarList && <p className="text-[10px] text-red-500 font-semibold">{errors.bapDasarList}</p>}
               </div>
-
-              {/* Uraian Hak Pembayaran Penyedia */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-slate-200">
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">
@@ -2080,7 +2075,11 @@ export const GenerateOfficialDocModal: React.FC<GenerateOfficialDocModalProps> =
                       type="text"
                       value={instansiPenerima}
                       onChange={(e) => {
-                        setInstansiPenerima(e.target.value);
+                        const val = e.target.value;
+                        if (!ttdKananInstansi || ttdKananInstansi === instansiPenerima) {
+                          setTtdKananInstansi(val);
+                        }
+                        setInstansiPenerima(val);
                         if (errors.instansiPenerima) setErrors((prev) => ({ ...prev, instansiPenerima: "" }));
                       }}
                       placeholder="Contoh: Badan Intelijen Negara"

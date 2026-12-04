@@ -246,6 +246,15 @@ export const MonitoringProcessView: React.FC<MonitoringProcessViewProps> = ({
 }) => {
   // State search, pagination, size
   const [searchTerm, setSearchTerm] = useState("");
+  const [totalMasterDocs, setTotalMasterDocs] = useState<number>(0);
+
+  useEffect(() => {
+    sipanduApi.getMasterDokumen({ limit: 100 }).then((res: any) => {
+      if (res?.data && Array.isArray(res.data)) {
+        setTotalMasterDocs(res.data.length);
+      }
+    }).catch(() => {});
+  }, []);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(5);
 
@@ -426,39 +435,60 @@ export const MonitoringProcessView: React.FC<MonitoringProcessViewProps> = ({
                     </div>
                   </div>
 
-                  {/* Segmented Progress Bar 4 Segmen (Draft, Submit, Review Biro 01, Disetujui) */}
-                  <div className="mt-4 grid grid-cols-4 gap-1.5 items-center">
-                    {[0, 1, 2, 3].map((segIdx) => {
-                      const isApprovedDoc =
-                        doc.status === "lengkap_valid" ||
-                        doc.status === "disetujui" ||
-                        doc.status === "dana_cair" ||
-                        doc.status === "selesai";
-                      const segCompleted = segIdx < stepIndex || (segIdx === 3 && isApprovedDoc);
-                      const segActive = segIdx === stepIndex && !isApprovedDoc;
+                  {/* Ringkasan Kelengkapan Berkas (Sesuai Status Per-Dokumen) */}
+                  {(() => {
+                    const atts = doc.attachments || [];
+                    const offVerif = (doc as any).official_docs_verification || {};
+                    const officialTypes = (["BAST", "BAP", "BAPP"] as const).filter((t) =>
+                      t === "BAST" ? doc.bast_generated : t === "BAP" ? doc.bap_generated : doc.bapp_generated
+                    );
+                    const approvedCount =
+                      atts.filter((a: any) => a.verification_status === "approved").length +
+                      officialTypes.filter((t) => offVerif[t]?.status === "approved").length;
+                    const rejectedCount =
+                      atts.filter((a: any) => a.verification_status === "rejected").length +
+                      officialTypes.filter((t) => offVerif[t]?.status === "rejected").length;
+                    const pendingCount =
+                      atts.filter((a: any) => !a.verification_status || a.verification_status === "pending").length +
+                      officialTypes.filter((t) => !offVerif[t]?.status || offVerif[t]?.status === "pending").length;
+                    const totalTarget = totalMasterDocs > 0 ? totalMasterDocs : Math.max(approvedCount + rejectedCount + pendingCount, 1);
+                    const notSentCount = Math.max(0, totalTarget - (approvedCount + rejectedCount + pendingCount));
 
-                      let barColor = "bg-slate-100"; // Segmen belum tercapai
-                      if ((doc.status === "dikembalikan" || doc.status === "ditolak") && segIdx === 2) {
-                        barColor = "bg-rose-500";
-                      } else if (
-                        (doc.status === "menunggu_verifikasi_ulang" || doc.status === "pengajuan_ulang") &&
-                        segIdx === 2
-                      ) {
-                        barColor = "bg-orange-500";
-                      } else if (segCompleted) {
-                        barColor = "bg-emerald-500"; // Hijau untuk segmen selesai
-                      } else if (segActive) {
-                        barColor = "bg-blue-600"; // Biru untuk segmen aktif
-                      }
+                    const appPct = Math.min(100, (approvedCount / totalTarget) * 100);
+                    const penPct = Math.min(100 - appPct, (pendingCount / totalTarget) * 100);
+                    const rejPct = Math.min(100 - appPct - penPct, (rejectedCount / totalTarget) * 100);
 
-                      return (
-                        <div
-                          key={segIdx}
-                          className={`h-1.5 rounded-full transition-all duration-300 ${barColor}`}
-                        />
-                      );
-                    })}
-                  </div>
+                    return (
+                      <>
+                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                          <span className="text-slate-500 font-medium">
+                            Kelengkapan Berkas:{" "}
+                            <strong className="text-blue-700">{approvedCount} / {totalTarget}</strong> Disetujui
+                          </span>
+                          <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+                            <span className="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              {approvedCount} Disetujui
+                            </span>
+                            <span className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200">
+                              {pendingCount} Menunggu Review
+                            </span>
+                            <span className="px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200">
+                              {rejectedCount} Ditolak
+                            </span>
+                            <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200">
+                              {notSentCount} Belum Dikirim
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="mt-2.5 h-2 w-full rounded-full bg-slate-100 overflow-hidden flex">
+                          {appPct > 0 && <div style={{ width: `${appPct}%` }} className="h-full bg-emerald-500 transition-all duration-300" />}
+                          {penPct > 0 && <div style={{ width: `${penPct}%` }} className="h-full bg-blue-500 transition-all duration-300" />}
+                          {rejPct > 0 && <div style={{ width: `${rejPct}%` }} className="h-full bg-rose-500 transition-all duration-300" />}
+                        </div>
+                      </>
+                    );
+                  })()}
 
                   {/* Keterangan Sub-Status & Tanggal Update */}
                   <div className="mt-3 flex items-center justify-between gap-3 text-xs">
@@ -573,6 +603,53 @@ export const MonitoringProcessView: React.FC<MonitoringProcessViewProps> = ({
                     {activeDoc.unit_kerja || "Unit Kerja"}
                   </span>
                 </div>
+
+                {/* Ringkasan Status Berkas */}
+                {(() => {
+                  const atts = activeDoc.attachments || [];
+                  const offVerif = (activeDoc as any).official_docs_verification || {};
+                  const officialTypes = (["BAST", "BAP", "BAPP"] as const).filter((t) =>
+                    t === "BAST" ? activeDoc.bast_generated : t === "BAP" ? activeDoc.bap_generated : activeDoc.bapp_generated
+                  );
+                  const approvedCount =
+                    atts.filter((a: any) => a.verification_status === "approved").length +
+                    officialTypes.filter((t) => offVerif[t]?.status === "approved").length;
+                  const rejectedCount =
+                    atts.filter((a: any) => a.verification_status === "rejected").length +
+                    officialTypes.filter((t) => offVerif[t]?.status === "rejected").length;
+                  const pendingCount =
+                    atts.filter((a: any) => !a.verification_status || a.verification_status === "pending").length +
+                    officialTypes.filter((t) => !offVerif[t]?.status || offVerif[t]?.status === "pending").length;
+                  const totalTarget = totalMasterDocs > 0 ? totalMasterDocs : Math.max(approvedCount + rejectedCount + pendingCount, 1);
+                  const notSentCount = Math.max(0, totalTarget - (approvedCount + rejectedCount + pendingCount));
+
+                  return (
+                    <div className="mt-4 p-3.5 rounded-xl bg-slate-50/80 border border-slate-200/80 space-y-2.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-bold text-slate-700">Status Berkas Terkirim</span>
+                        <span className="font-extrabold text-slate-800">{approvedCount} / {totalTarget} Disetujui</span>
+                      </div>
+                      <div className="grid grid-cols-4 gap-2 text-center">
+                        <div className="p-2 rounded-lg bg-white border border-emerald-200/80">
+                          <p className="text-sm font-black text-emerald-600">{approvedCount}</p>
+                          <p className="text-[10px] text-slate-500 font-semibold">Disetujui</p>
+                        </div>
+                        <div className="p-2 rounded-lg bg-white border border-blue-200/80">
+                          <p className="text-sm font-black text-blue-600">{pendingCount}</p>
+                          <p className="text-[10px] text-slate-500 font-semibold">Review</p>
+                        </div>
+                        <div className="p-2 rounded-lg bg-white border border-rose-200/80">
+                          <p className="text-sm font-black text-rose-600">{rejectedCount}</p>
+                          <p className="text-[10px] text-slate-500 font-semibold">Ditolak</p>
+                        </div>
+                        <div className="p-2 rounded-lg bg-white border border-slate-200">
+                          <p className="text-sm font-black text-slate-600">{notSentCount}</p>
+                          <p className="text-[10px] text-slate-500 font-semibold">Belum</p>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {/* Vertical Stepper Timeline Steps (Identik dengan Detail Daftar Dokumen) */}
                 <div className="relative mt-5 pl-6 space-y-5 before:absolute before:left-[11px] before:top-2 before:bottom-2 before:w-[2px] before:bg-slate-200">

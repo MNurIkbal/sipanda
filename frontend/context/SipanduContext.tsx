@@ -24,7 +24,7 @@ interface SipanduContextType {
   selectedDoc: PaymentDocument | null;
   
   // Actions
-  login: (user: User, token: string) => void;
+  login: (user: User, token: string, refreshToken?: string) => void;
   logout: () => void;
   switchUser: (userId: string) => void;
   fetchAllData: () => Promise<void>;
@@ -44,7 +44,7 @@ interface SipanduContextType {
   createDocument: (formData: FormData) => Promise<boolean>;
   updateDocument: (docId: number, formData: FormData) => Promise<boolean>;
   deleteDocument: (doc: PaymentDocument) => Promise<boolean>;
-  verifyDocument: (action: "approve" | "reject", message: string, passphrase?: string) => Promise<boolean>;
+  verifyDocument: (action: "approve" | "reject", message: string, passphrase?: string, extraPayload?: { attachment_decisions?: any[]; official_decisions?: Record<string, any> }) => Promise<boolean>;
   submitRevisi: (formData: FormData) => Promise<boolean>;
   advanceStage: (nextStage: string, stageLabel: string, customNote?: string) => Promise<boolean>;
 }
@@ -141,47 +141,65 @@ export const SipanduProvider: React.FC<{ children: ReactNode }> = ({ children })
 
   // Check LocalStorage Session on Mount
   useEffect(() => {
-    const savedUser = localStorage.getItem("sipandu_user");
-    const savedToken = localStorage.getItem("sipandu_token");
-    if (savedUser && savedToken) {
-      try {
-        // Cek apakah JWT token sudah kadaluarsa
-        let isExpired = false;
-        const parts = savedToken.split(".");
-        if (parts.length === 3) {
-          const payload = JSON.parse(atob(parts[1].replace(/-/g, "+").replace(/_/g, "/")));
-          if (payload?.exp && payload.exp * 1000 <= Date.now()) {
-            isExpired = true;
+    const initSession = async () => {
+      const savedUser = localStorage.getItem("sipandu_user");
+      const savedToken = localStorage.getItem("sipandu_token");
+      const savedRefreshToken = localStorage.getItem("sipandu_refresh_token");
+      if (savedUser && savedToken) {
+        try {
+          let activeToken = savedToken;
+          let isExpired = false;
+          const parts = savedToken.split(".");
+          if (parts.length === 3) {
+            const payload = JSON.parse(atob(parts[1].replace(/-/g, "+").replace(/_/g, "/")));
+            if (payload?.exp && payload.exp * 1000 <= Date.now()) {
+              isExpired = true;
+            }
           }
-        }
-        if (isExpired) {
+          if (isExpired && savedRefreshToken) {
+            try {
+              const res = await sipanduApi.refreshToken(savedRefreshToken);
+              if (res?.success && res?.data?.token) {
+                activeToken = res.data.token;
+                localStorage.setItem("sipandu_token", activeToken);
+                if (res.data.refresh_token) {
+                  localStorage.setItem("sipandu_refresh_token", res.data.refresh_token);
+                }
+                isExpired = false;
+              }
+            } catch (e) {}
+          }
+          if (isExpired) {
+            localStorage.removeItem("sipandu_user");
+            localStorage.removeItem("sipandu_token");
+            localStorage.removeItem("sipandu_refresh_token");
+            router.push("/login");
+          } else {
+            const parsedUser = JSON.parse(savedUser);
+            setCurrentUser(parsedUser);
+            setAuthToken(activeToken);
+
+            const savedNotifs = localStorage.getItem(`sipandu_notifications_${parsedUser.role}`);
+            if (savedNotifs) {
+              try {
+                setNotifications(JSON.parse(savedNotifs));
+              } catch (e) {}
+            }
+          }
+        } catch (e) {
           localStorage.removeItem("sipandu_user");
           localStorage.removeItem("sipandu_token");
           localStorage.removeItem("sipandu_refresh_token");
-          router.push("/login");
-        } else {
-          const parsedUser = JSON.parse(savedUser);
-          setCurrentUser(parsedUser);
-          setAuthToken(savedToken);
-
-          const savedNotifs = localStorage.getItem(`sipandu_notifications_${parsedUser.role}`);
-          if (savedNotifs) {
-            try {
-              setNotifications(JSON.parse(savedNotifs));
-            } catch (e) {}
-          }
         }
-      } catch (e) {
-        localStorage.removeItem("sipandu_user");
-        localStorage.removeItem("sipandu_token");
-        localStorage.removeItem("sipandu_refresh_token");
       }
-    }
 
-    setIsInitializing(false);
+      setIsInitializing(false);
+    };
+
+    initSession();
   }, []);
 
-  // Auto-logout otomatis saat JWT token habis masa berlakunya
+  // Auto-refresh JWT token sebelum masa berlakunya habis (fallback logout jika gagal)
   useEffect(() => {
     if (!authToken) return;
     try {
@@ -189,14 +207,30 @@ export const SipanduProvider: React.FC<{ children: ReactNode }> = ({ children })
       if (parts.length !== 3) return;
       const payload = JSON.parse(atob(parts[1].replace(/-/g, "+").replace(/_/g, "/")));
       if (!payload?.exp) return;
+
+      const refreshOrLogout = async () => {
+        const savedRefreshToken = localStorage.getItem("sipandu_refresh_token");
+        if (savedRefreshToken) {
+          try {
+            const res = await sipanduApi.refreshToken(savedRefreshToken);
+            if (res?.success && res?.data?.token) {
+              localStorage.setItem("sipandu_token", res.data.token);
+              if (res.data.refresh_token) {
+                localStorage.setItem("sipandu_refresh_token", res.data.refresh_token);
+              }
+              setAuthToken(res.data.token);
+              return;
+            }
+          } catch (e) {}
+        }
+        logout();
+      };
+
       const msLeft = payload.exp * 1000 - Date.now();
-      if (msLeft <= 0) {
-        logout();
-        return;
-      }
+      const refreshDelay = Math.max(0, msLeft - 30000);
       const timer = setTimeout(() => {
-        logout();
-      }, msLeft);
+        refreshOrLogout();
+      }, refreshDelay);
       return () => clearTimeout(timer);
     } catch (e) {}
   }, [authToken]);
@@ -475,11 +509,14 @@ export const SipanduProvider: React.FC<{ children: ReactNode }> = ({ children })
     });
   }, [documents, auditLogs, currentUser]);
 
-  const login = (user: User, token: string) => {
+  const login = (user: User, token: string, refreshToken?: string) => {
     setCurrentUser(user);
     setAuthToken(token);
     localStorage.setItem("sipandu_user", JSON.stringify(user));
     localStorage.setItem("sipandu_token", token);
+    if (refreshToken) {
+      localStorage.setItem("sipandu_refresh_token", refreshToken);
+    }
 
     const savedNotifs = localStorage.getItem(`sipandu_notifications_${user.role}`);
     if (savedNotifs) {
@@ -658,7 +695,7 @@ export const SipanduProvider: React.FC<{ children: ReactNode }> = ({ children })
     }
   };
 
-  const verifyDocument = async (action: "approve" | "reject", message: string, passphrase?: string): Promise<boolean> => {
+  const verifyDocument = async (action: "approve" | "reject", message: string, passphrase?: string, extraPayload?: { attachment_decisions?: any[]; official_decisions?: Record<string, any> }): Promise<boolean> => {
     if (!selectedDoc) return false;
     try {
       setLoading(true);
@@ -669,6 +706,7 @@ export const SipanduProvider: React.FC<{ children: ReactNode }> = ({ children })
         verifier_role: currentUser?.role,
         verifier_id: currentUser?.id.toString(),
         passphrase,
+        ...(extraPayload || {}),
       });
       if (res.success) {
         const updatedDoc = res.data || {

@@ -44,7 +44,7 @@ class DocumentController {
 
   async verifyDocument(req, res) {
     try {
-      const { action, pesan, verifier_name, verifier_role, verifier_id, passphrase } = req.body;
+      const { action, pesan, verifier_name, verifier_role, verifier_id, passphrase, attachment_decisions, official_decisions } = req.body;
       const doc = await documentService.verifyDocument(req.params.id, {
         action,
         pesan,
@@ -52,6 +52,8 @@ class DocumentController {
         verifier_role,
         verifier_id,
         passphrase,
+        attachment_decisions,
+        official_decisions,
       });
 
       const message =

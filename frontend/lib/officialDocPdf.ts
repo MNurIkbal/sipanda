@@ -411,9 +411,10 @@ export async function getOfficialDocHtml(doc: PaymentDocument, type: GeneratorTy
         }
         .ttd-section {
           width: 100%;
-          margin-top: 36px;
+          margin-top: 24px;
           border-collapse: collapse;
           page-break-inside: avoid;
+          break-inside: avoid;
         }
         .ttd-col {
           width: 50%;
@@ -423,7 +424,7 @@ export async function getOfficialDocHtml(doc: PaymentDocument, type: GeneratorTy
           line-height: 1.35;
         }
         .ttd-space {
-          height: 65px;
+          height: 55px;
         }
         .ttd-qr-container {
           position: relative;
@@ -923,6 +924,7 @@ export async function downloadOfficialDocPdf(doc: PaymentDocument, type: Generat
       image: { type: "jpeg" as const, quality: 0.98 },
       html2canvas: { scale: 2, useCORS: true, logging: false },
       jsPDF: { unit: "mm" as const, format: "a4" as const, orientation: "portrait" as const },
+      pagebreak: { mode: ["avoid-all", "css", "legacy"] as any },
     };
 
     await html2pdfModule().set(opt).from(bodyContent).save();

@@ -14,6 +14,8 @@ export interface SupportingDocumentInput {
   existing_file_name?: string | null;
   existing_file_path?: string | null;
   existing_attachment_id?: number | null;
+  verification_status?: string;
+  verification_note?: string;
 }
 
 export interface DocumentFormInput {
@@ -26,6 +28,7 @@ export interface DocumentFormInput {
   tanggal_diterima: string;
   pihak_eksternal: string;
   unit_kerja: string;
+  verifikator_id?: string | number | null;
   ppk_name?: string;
   nilai_pembayaran: string | number;
   sumber_anggaran: string;
@@ -53,6 +56,7 @@ export interface DocumentValidationError {
   tanggal_diterima?: string;
   pihak_eksternal?: string;
   unit_kerja?: string;
+  verifikator_id?: string;
   sumber_anggaran?: string;
   ppk_name?: string;
   nilai_pembayaran?: string;
@@ -218,6 +222,16 @@ export const documentValidationSchema = {
       (doc) => Boolean(doc.file || doc.existing_file_name || doc.existing_file_path)
     );
 
+    // Validasi wajib isi Judul Dokumen untuk setiap item dokumen pendukung
+    (docs || []).forEach((doc) => {
+      if (!doc.jenis_dokumen || !doc.jenis_dokumen.trim()) {
+        itemErrors[doc.id] = {
+          ...(itemErrors[doc.id] || {}),
+          jenis_dokumen: "Judul dokumen wajib diisi!",
+        };
+      }
+    });
+
     // Validasi Minimal 1 Dokumen Pendukung Wajib Diunggah
     if (requireAtLeastOne && uploadedDocs.length === 0) {
       if (docs && docs.length > 0) {
@@ -244,6 +258,13 @@ export const documentValidationSchema = {
     const maxSizeBytes = 10 * 1024 * 1024; // 10 MB
 
     docs.forEach((doc) => {
+      if (!doc.jenis_dokumen || !doc.jenis_dokumen.trim()) {
+        itemErrors[doc.id] = {
+          ...(itemErrors[doc.id] || {}),
+          jenis_dokumen: "Judul dokumen wajib diisi!",
+        };
+      }
+
       if (doc.file) {
         const fileName = doc.file.name.toLowerCase();
         const hasValidExt = allowedExtensions.some((ext) => fileName.endsWith(ext));
@@ -296,6 +317,10 @@ export const documentValidationSchema = {
 
     if (!data.sumber_anggaran || !data.sumber_anggaran.trim()) {
       errors.sumber_anggaran = "Sumber anggaran wajib diisi!";
+    }
+
+    if (!data.verifikator_id || !String(data.verifikator_id).trim()) {
+      errors.verifikator_id = "Verifikator wajib dipilih!";
     }
 
     const tanggalDokErr = documentValidationSchema.validateTanggalDokumen(data.tanggal_dokumen);

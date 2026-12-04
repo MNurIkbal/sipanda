@@ -95,6 +95,41 @@ class UserService {
     return { loggedOut: true };
   }
 
+  async refreshSsoToken(refreshToken) {
+    if (!refreshToken) {
+      throw Object.assign(new Error('Refresh token wajib diisi.'), { statusCode: 400 });
+    }
+
+    const tokenUrl =
+      process.env.SSO_TOKEN_URL ||
+      'https://demoiam.synxchro.co.id/auth/realms/ASISGO/protocol/openid-connect/token';
+    const params = new URLSearchParams();
+    params.append('grant_type', 'refresh_token');
+    params.append('refresh_token', refreshToken);
+    params.append('client_id', process.env.SSO_CLIENT_ID || 'applicationA');
+    params.append('client_secret', process.env.SSO_CLIENT_SECRET || 'YTxn455r1U55HKphDZ6tO1P4yXh5gStU');
+
+    const response = await fetch(tokenUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: params.toString(),
+      signal: AbortSignal.timeout(10000),
+    });
+
+    const ssoData = await response.json().catch(() => ({}));
+    if (!response.ok || !ssoData.access_token) {
+      throw Object.assign(
+        new Error(ssoData.error_description || 'Sesi SSO telah berakhir. Silakan login kembali.'),
+        { statusCode: 401 }
+      );
+    }
+
+    return {
+      token: ssoData.access_token,
+      refresh_token: ssoData.refresh_token || refreshToken,
+    };
+  }
+
   async getAllUsers(filters = {}) {
     const result = await userRepository.findAll(filters);
     return {

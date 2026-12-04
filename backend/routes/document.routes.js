@@ -1,6 +1,7 @@
 const express = require('express');
 const documentController = require('../controllers/document.controller');
 const { upload } = require('../config/multer.config');
+const { requireRoles } = require('../middleware/rbac.middleware');
 
 const router = express.Router();
 
@@ -16,10 +17,10 @@ router.put('/:id/revisi', upload.array('files', 10), (req, res) => documentContr
 
 router.post('/:id/stage', (req, res) => documentController.updateStage(req, res));
 
-router.post('/:id/generate-official', (req, res) => documentController.saveOfficialDoc(req, res));
-router.post('/:id/upload-signed-official', upload.single('file'), (req, res) => documentController.uploadSignedOfficialDoc(req, res));
+router.post('/:id/generate-official', requireRoles('ppk', 'superadmin'), (req, res) => documentController.saveOfficialDoc(req, res));
+router.post('/:id/upload-signed-official', requireRoles('ppk', 'superadmin'), upload.single('file'), (req, res) => documentController.uploadSignedOfficialDoc(req, res));
 
-router.post('/:id/reset-official', (req, res) => documentController.resetOfficialDocs(req, res));
+router.post('/:id/reset-official', requireRoles('ppk', 'superadmin'), (req, res) => documentController.resetOfficialDocs(req, res));
 
 router.post('/:id/submit-to-biro', (req, res) => documentController.submitToBiro(req, res));
 

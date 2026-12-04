@@ -60,6 +60,16 @@ class AuthController {
       return errorResponse(res, err.message, 400);
     }
   }
+
+  async refreshToken(req, res) {
+    try {
+      const { refresh_token } = req.body;
+      const data = await userService.refreshSsoToken(refresh_token);
+      return successResponse(res, 'Token berhasil diperbarui!', data);
+    } catch (err) {
+      return errorResponse(res, err.message || 'Gagal memperbarui token', 401);
+    }
+  }
 }
 
 module.exports = new AuthController();

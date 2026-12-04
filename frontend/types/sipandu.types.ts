@@ -26,6 +26,8 @@ export interface Attachment {
   nama_perusahaan?: string;
   params?: Record<string, any>;
   metadata?: Record<string, any>;
+  verification_status?: "pending" | "approved" | "rejected";
+  verification_note?: string;
 }
 
 export interface PaymentDocument {
@@ -54,6 +56,7 @@ export interface PaymentDocument {
   bapp_generated?: boolean;
   ppd_generated?: boolean;
   official_docs_data?: Record<string, any>;
+  official_docs_verification?: Record<string, { status: string; note?: string }>;
   catatan_revisi?: string;
   catatan_verifikasi?: string;
   catatan_perbaikan?: string;

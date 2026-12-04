@@ -535,7 +535,7 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
                   const allThreeGenerated = Boolean(doc.bast_generated && doc.bap_generated && doc.bapp_generated);
                   const isSubmitted = doc.status !== "draft";
                   // Tombol edit berkas resmi boleh muncul jika statusnya draft atau ditolak/dikembalikan agar PPK bisa merevisi dan generate ulang
-                  const canEditOfficialDocs = doc.status === "draft" || doc.status === "dikembalikan" || doc.status === "ditolak";
+                  const canEditOfficialDocs = currentUser?.role !== "biro_01" && currentUser?.role !== "delegate" && doc.status !== ("done" as any);
 
                   return (
                     <tr key={doc.id} className="hover:bg-blue-50/50 group transition duration-150">
@@ -561,7 +561,7 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
                       {/* Jenis Dokumen / Perihal */}
                       <td className="px-5 py-4">
                         <div className="max-w-xs md:max-w-sm">
-                          <div className="font-bold text-slate-900 leading-snug">{doc.jenis_dokumen || "Pembayaran LS (Langsung)"}</div>
+                          <div className="font-bold text-slate-900 leading-snug">{(doc as any).jenis_dokumen_nama || (doc as any).jenis_tagihan_nama || doc.jenis_dokumen || "Pembayaran LS (Langsung)"}</div>
                           <div className="text-xs text-slate-600 font-medium">{doc.perihal || doc.nama_kegiatan}</div>
                         </div>
                       </td>

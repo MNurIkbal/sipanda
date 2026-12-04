@@ -7,14 +7,16 @@ class PaymentDocument {
     nomor_agenda,
     nama_kegiatan,
     kategori = 'LS-Kontraktual',
+    kategori_nama = null,
+    ppk_id = null,
     ppk_name,
     unit_kerja,
     nilai_pembayaran = 0,
     tanggal_pengajuan = new Date().toISOString().split('T')[0],
-    
-    // Field baru sesuai form & view gambar
     jenis_dokumen = '',
+    jenis_dokumen_nama = null,
     jenis_tagihan = '',
+    jenis_tagihan_nama = null,
     perihal = '',
     tanggal_dokumen = null,
     tanggal_diterima = new Date().toISOString().split('T')[0],
@@ -32,6 +34,7 @@ class PaymentDocument {
     verifikator_name = null,
     ppd_generated = false,
     official_docs_data = {},
+    official_docs_verification = {},
     status = 'menunggu_verifikasi',
     catatan_revisi = '',
     catatan_verifikasi = '',
@@ -49,13 +52,17 @@ class PaymentDocument {
     this.nomor_agenda = nomor_agenda || `AGD-${Date.now().toString().slice(-4)}`;
     this.nama_kegiatan = nama_kegiatan || perihal || '-';
     this.kategori = kategori || jenis_dokumen || 'LS-Kontraktual';
+    this.kategori_nama = kategori_nama || null;
+    this.ppk_id = ppk_id || null;
     this.ppk_name = ppk_name;
     this.unit_kerja = unit_kerja;
     this.nilai_pembayaran = Number(nilai_pembayaran) || 0;
     this.tanggal_pengajuan = tanggal_pengajuan;
 
     this.jenis_dokumen = jenis_dokumen;
+    this.jenis_dokumen_nama = jenis_dokumen_nama || null;
     this.jenis_tagihan = jenis_tagihan;
+    this.jenis_tagihan_nama = jenis_tagihan_nama || null;
     this.perihal = perihal;
     this.tanggal_dokumen = tanggal_dokumen;
     this.tanggal_diterima = tanggal_diterima;
@@ -74,6 +81,7 @@ class PaymentDocument {
     this.verifikator_name = verifikator_name || null;
     this.ppd_generated = Boolean(ppd_generated);
     this.official_docs_data = official_docs_data || {};
+    this.official_docs_verification = official_docs_verification || {};
     this.catatan_revisi = catatan_revisi;
     this.catatan_verifikasi = catatan_verifikasi;
     this.catatan_perbaikan = catatan_perbaikan;

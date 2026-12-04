@@ -489,7 +489,7 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
                       JENIS PEMBAYARAN
                     </span>
                     <span className="font-semibold text-slate-800 text-sm">
-                      {document.jenis_dokumen || document.kategori || "-"}
+                      {(document as any).jenis_tagihan_nama || (document as any).jenis_tagihan || "-"}
                     </span>
                   </div>
 
@@ -546,7 +546,7 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
                       KATEGORI 
                     </span>
                     <span className="font-semibold text-slate-800 text-sm">
-                      {document.kategori || (document as any).kategori_pengadaan || "Pengadaan Barang / Jasa"}
+                      {(document as any).kategori_nama || document.kategori || (document as any).kategori_pengadaan || "Pengadaan Barang / Jasa"}
                     </span>
                   </div>
 
@@ -574,7 +574,7 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
                       JENIS DOKUMEN
                     </span>
                     <span className="font-semibold text-slate-800 text-sm">
-                      {document.jenis_dokumen || "-"}
+                      {(document as any).jenis_dokumen_nama || document.jenis_dokumen || "-"}
                     </span>
                   </div>
 
@@ -657,7 +657,6 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
                                   : "bg-white border-slate-200/90 hover:border-blue-300 hover:bg-slate-50/60"
                               }`}
                             >
-                              {/* Header Kartu: Icon File + Judul + Badge Jumlah Data */}
                               <div className="flex items-start gap-3">
                                 <div
                                   className={`w-9 h-10 rounded-lg flex flex-col items-center justify-center shrink-0 border text-[9px] font-black tracking-tighter ${
@@ -681,7 +680,25 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
                                         ? file.document_type
                                         : file.file_name || `Dokumen ${idx + 1}`}
                                     </h4>
+                                    {file.verification_status === "approved" ? (
+                                      <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200 shrink-0">
+                                        Disetujui
+                                      </span>
+                                    ) : file.verification_status === "rejected" ? (
+                                      <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-100 text-rose-700 border border-rose-200 shrink-0">
+                                        Ditolak
+                                      </span>
+                                    ) : (
+                                      <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-slate-100 text-slate-600 border border-slate-200 shrink-0">
+                                        Review
+                                      </span>
+                                    )}
                                   </div>
+                                  {file.verification_status === "rejected" && file.verification_note && (
+                                    <p className="text-[10px] text-rose-600 font-medium mt-1 break-words">
+                                      Catatan: {file.verification_note}
+                                    </p>
+                                  )}
 
                                   <div className="flex items-center gap-1.5 mt-1">
                                     <span className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-emerald-500 text-white shrink-0">
@@ -730,9 +747,9 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
                         )}
                         {(
                           [
-                            { type: "BAST" as const, label: "Berita Acara Serah Terima (BAST)", generated: Boolean(document.bast_generated), data: (document as any).bast_data || {} },
-                            { type: "BAP" as const, label: "Berita Acara Pembayaran (BAP)", generated: Boolean(document.bap_generated), data: (document as any).bap_data || {} },
-                            { type: "BAPP" as const, label: "Berita Acara Penyelesaian Pekerjaan (BAPP)", generated: Boolean(document.bapp_generated), data: (document as any).bapp_data || {} },
+                            { type: "BAST" as const, label: "Berita Acara Serah Terima (BAST)", generated: Boolean(document.bast_generated), data: (document as any).official_docs_data?.BAST?.formData || (document as any).official_docs_data?.BAST || (document as any).bast_data || {} },
+                            { type: "BAP" as const, label: "Berita Acara Pembayaran (BAP)", generated: Boolean(document.bap_generated), data: (document as any).official_docs_data?.BAP?.formData || (document as any).official_docs_data?.BAP || (document as any).bap_data || {} },
+                            { type: "BAPP" as const, label: "Berita Acara Penyelesaian Pekerjaan (BAPP)", generated: Boolean(document.bapp_generated), data: (document as any).official_docs_data?.BAPP?.formData || (document as any).official_docs_data?.BAPP || (document as any).bapp_data || {} },
                           ] as const
                         )
                           .filter((o) => o.generated)
@@ -791,9 +808,33 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
                                     <span>PDF</span>
                                   </div>
                                   <div className="min-w-0 flex-1">
-                                    <h4 className="font-bold text-slate-800 text-xs truncate">
-                                      {official.label}
-                                    </h4>
+                                    <div className="flex items-center justify-between gap-1">
+                                      <h4 className="font-bold text-slate-800 text-xs truncate">
+                                        {official.label}
+                                      </h4>
+                                      {(() => {
+                                        const st = (document as any).official_docs_verification?.[official.type]?.status;
+                                        if (st === "approved") {
+                                          return (
+                                            <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200 shrink-0">
+                                              Disetujui
+                                            </span>
+                                          );
+                                        }
+                                        if (st === "rejected") {
+                                          return (
+                                            <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-100 text-rose-700 border border-rose-200 shrink-0">
+                                              Ditolak
+                                            </span>
+                                          );
+                                        }
+                                        return (
+                                          <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-slate-100 text-slate-600 border border-slate-200 shrink-0">
+                                            Review
+                                          </span>
+                                        );
+                                      })()}
+                                    </div>
                                     <div className="flex items-center gap-1.5 mt-1">
                                       <span className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-emerald-500 text-white shrink-0">
                                         <Check className="h-2.5 w-2.5 stroke-[3]" />
@@ -802,6 +843,12 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
                                         Dokumen resmi tersedia
                                       </span>
                                     </div>
+                                    {(document as any).official_docs_verification?.[official.type]?.status === "rejected" &&
+                                      (document as any).official_docs_verification?.[official.type]?.note && (
+                                        <p className="text-[10px] text-rose-600 font-medium mt-1 break-words">
+                                          Catatan: {(document as any).official_docs_verification[official.type].note}
+                                        </p>
+                                      )}
                                   </div>
                                 </div>
                               </div>
@@ -869,11 +916,13 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
                                     type="button"
                                     onClick={() => {
                                       const data =
-                                        selectedOfficialType === "BAST"
+                                        (document as any).official_docs_data?.[selectedOfficialType]?.formData ||
+                                        (document as any).official_docs_data?.[selectedOfficialType] ||
+                                        (selectedOfficialType === "BAST"
                                           ? (document as any).bast_data || {}
                                           : selectedOfficialType === "BAP"
                                           ? (document as any).bap_data || {}
-                                          : (document as any).bapp_data || {};
+                                          : (document as any).bapp_data || {});
                                       downloadOfficialDocPdf(document, selectedOfficialType, data, currentUser);
                                     }}
                                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs shadow-2xs transition cursor-pointer"

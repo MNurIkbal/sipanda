@@ -116,6 +116,22 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
     (initialData as any)?.verifikator_id ? String((initialData as any).verifikator_id) : ""
   );
   const [verifikatorOptions, setVerifikatorOptions] = useState<{ label: string; value: string }[]>([]);
+  const [masterDokumenOptions, setMasterDokumenOptions] = useState<{ label: string; value: string }[]>([]);
+
+  const fetchMasterDokumenOptions = useCallback((query?: string) => {
+    sipanduApi.getMasterDokumen({ search: query || undefined, limit: 30 }).then((res) => {
+      if (res.success && Array.isArray(res.data)) {
+        setMasterDokumenOptions(
+          res.data
+            .filter((d: any) => d.is_active !== false)
+            .map((d: any) => ({
+              label: d.nama || d.nama_dokumen || d.judul,
+              value: d.nama || d.nama_dokumen || d.judul,
+            }))
+        );
+      }
+    }).catch(() => {});
+  }, []);
 
   useEffect(() => {
     // Ambil data master unit
@@ -149,6 +165,9 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
         setRawJenisPembayaranList(activePembayaran);
       }
     }).catch(() => { });
+
+    // Ambil daftar master dokumen untuk judul dokumen pendukung
+    fetchMasterDokumenOptions();
 
     // Ambil daftar user role biro_01 untuk Pilih Verifikator
     sipanduApi.getUsers({ role: "biro_01", limit: 100 }).then((res) => {
@@ -307,6 +326,8 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
           existing_file_name: att.file_name,
           existing_file_path: att.file_path,
           existing_attachment_id: att.id,
+          verification_status: att.verification_status || "pending",
+          verification_note: att.verification_note || "",
         };
       });
     }
@@ -482,6 +503,8 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
           existing_file_name: att.file_name,
           existing_file_path: att.file_path,
           existing_attachment_id: att.id,
+          verification_status: att.verification_status || "pending",
+          verification_note: att.verification_note || "",
         };
       });
 
@@ -886,7 +909,7 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
   const isSaveDisabled = loading;
 
   // Submit Handler (Simpan Draft atau Kirim Verifikasi) menggunakan documentValidationSchema
-  const handleSubmitForm = async (status: "draft" | "menunggu_verifikasi") => {
+  const handleSubmitForm = async (status: "draft" | "menunggu_verifikasi" | "review") => {
     const isRejected = Boolean(
       initialData &&
       (initialData.status === "dikembalikan" ||
@@ -906,6 +929,7 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
         tanggal_diterima: tanggalDiterima,
         pihak_eksternal: pihakEksternal,
         unit_kerja: unitPpk,
+        verifikator_id: verifikatorId,
         ppk_name: ppkName,
         nilai_pembayaran: nilaiPembayaran,
         sumber_anggaran: sumberAnggaran,
@@ -915,7 +939,7 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
         is_rejected: isRejected,
         catatan_perbaikan: catatanPerbaikan,
       },
-      status
+      status === "draft" ? "draft" : "menunggu_verifikasi"
     );
 
     if (!validation.isValid) {
@@ -978,10 +1002,11 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
     // Kirim berkas baru jika user memilih/mengupload file baru
     const attachmentMeta: any[] = [];
     supportingDocs.forEach((doc) => {
-      if (doc.file) {
+      if (doc.file && doc.verification_status !== "approved") {
         formData.append("files", doc.file);
         const dynamicParams = doc.params || doc.metadata || {};
         attachmentMeta.push({
+          replace_attachment_id: doc.existing_attachment_id || undefined,
           document_type: doc.jenis_dokumen.trim() || "Dokumen Pendukung",
           nomor_dokumen: doc.nomor_dokumen.trim() || "-",
           tanggal_dokumen: doc.tanggal || null,
@@ -1291,11 +1316,16 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
           <div>
             <SelectSearch
               label="Pilih Verifikator"
+              required
               placeholder="Pilih atau cari verifikator Biro 01..."
               searchPlaceholder="Ketik nama verifikator..."
               value={verifikatorId}
-              onChange={(val) => setVerifikatorId(val)}
+              onChange={(val) => {
+                setVerifikatorId(val);
+                if (formErrors.verifikator_id) setFormErrors((prev) => ({ ...prev, verifikator_id: undefined }));
+              }}
               options={verifikatorOptions}
+              error={(formErrors as any).verifikator_id}
               onSearch={(q) => {
                 sipanduApi.getUsers({ role: "biro_01", search: q, limit: 100 }).then((res) => {
                   const list = Array.isArray(res.data) ? res.data : res.data?.users || [];
@@ -1535,26 +1565,69 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
         )}
 
         <div className="space-y-4 pt-2">
-          {supportingDocs.map((item, index) => (
+          {supportingDocs.map((item, index) => {
+            const isDocApproved = item.verification_status === "approved";
+            const isDocRejected = item.verification_status === "rejected";
+            return (
             <div
               key={item.id}
-              className="rounded-2xl border border-slate-200/90 p-5 bg-white relative transition hover:border-slate-300"
+              className={`rounded-2xl border p-5 relative transition ${
+                isDocApproved
+                  ? "border-emerald-200 bg-emerald-50/20"
+                  : isDocRejected
+                  ? "border-rose-300 bg-rose-50/20"
+                  : "border-slate-200/90 bg-white hover:border-slate-300"
+              }`}
             >
               <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-2.5 flex-wrap">
                   <span className="font-extrabold text-xs text-slate-800">
                     Dokumen {index + 1}
                   </span>
+                  {isDocApproved && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200">
+                      Disetujui Biro 01 • Terkunci
+                    </span>
+                  )}
+                  {isDocRejected && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700 border border-rose-200">
+                      Ditolak • Perlu Diperbaiki
+                    </span>
+                  )}
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => requestRemoveSupportingDoc(item)}
-                  className="text-slate-400 hover:text-rose-600 transition p-1 cursor-pointer"
-                  title="Hapus baris dokumen ini"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
+                {!isDocApproved && (
+                  <button
+                    type="button"
+                    onClick={() => requestRemoveSupportingDoc(item)}
+                    className="text-slate-400 hover:text-rose-600 transition p-1 cursor-pointer"
+                    title="Hapus baris dokumen ini"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+
+              {isDocRejected && item.verification_note && (
+                <div className="mb-3 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs">
+                  <span className="font-bold">Catatan Penolakan Biro 01:</span> {item.verification_note}
+                </div>
+              )}
+
+              <div className="mb-3">
+                <SelectSearch
+                  label="Judul Dokumen"
+                  required
+                  disabled={isDocApproved}
+                  placeholder="Pilih judul dokumen sesuai Master Data..."
+                  searchPlaceholder="Cari judul dokumen..."
+                  value={item.jenis_dokumen}
+                  onChange={(val) => handleUpdateDocField(item.id, "jenis_dokumen", val)}
+                  onSearch={fetchMasterDokumenOptions}
+                  options={masterDokumenOptions}
+                  error={formErrors.supporting_doc_items?.[item.id]?.jenis_dokumen}
+                  emptyMessage="Master dokumen tidak ditemukan"
+                />
               </div>
 
               {/* ANIMASI SCANNER & PLACEHOLDER LOADING VERITEXT CANGGIH & UI/UX MODERN */}
@@ -1772,14 +1845,16 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
                             </div>
                             {hasParams && (
                               <span className="text-[10px] font-extrabold text-blue-600 bg-blue-50 px-2 py-0.5 rounded-full border border-blue-200">
-                                {Object.keys(item.params!).length} Fields
+                                {Object.keys(item.params!).filter((k) => k.toLowerCase() !== "judul dokumen").length} Fields
                               </span>
                             )}
                           </div>
 
                           {hasParams ? (
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs overflow-y-auto max-h-[470px] pr-1">
-                              {Object.entries(item.params!).map(([paramKey, paramValue]) => {
+                              {Object.entries(item.params!)
+                                .filter(([paramKey]) => paramKey.toLowerCase() !== "judul dokumen")
+                                .map(([paramKey, paramValue]) => {
                                 const isLongValue = String(paramValue || "").length > 40;
                                 return (
                                   <div
@@ -1888,7 +1963,9 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
 
                         {hasParams ? (
                           <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-                            {Object.entries(item.params!).map(([paramKey, paramValue]) => {
+                            {Object.entries(item.params!)
+                              .filter(([paramKey]) => paramKey.toLowerCase() !== "judul dokumen")
+                              .map(([paramKey, paramValue]) => {
                               const isLongValue = String(paramValue || "").length > 55;
                               return (
                                 <div
@@ -1940,7 +2017,7 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
               {/* Upload File Button & Info Berkas yang sudah ada */}
               <div>
                 <div className="flex flex-wrap items-center gap-3">
-                  <label className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border bg-white text-slate-700 text-xs font-bold transition shadow-2xs ${extractingDocId === item.id ? "opacity-50 cursor-not-allowed pointer-events-none" : "hover:bg-slate-50 cursor-pointer"} ${formErrors.supporting_doc_items?.[item.id]?.file
+                  <label className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border bg-white text-slate-700 text-xs font-bold transition shadow-2xs ${(extractingDocId === item.id || item.verification_status === "approved") ? "opacity-50 cursor-not-allowed pointer-events-none" : "hover:bg-slate-50 cursor-pointer"} ${formErrors.supporting_doc_items?.[item.id]?.file
                     ? "border-red-400 bg-red-50/30 text-red-700"
                     : "border-slate-200"
                     }`}>
@@ -1948,7 +2025,7 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
                     <span>{item.existing_file_name ? "Ganti File Berkas" : "Upload File *"}</span>
                     <input
                       type="file"
-                      disabled={extractingDocId === item.id}
+                      disabled={extractingDocId === item.id || item.verification_status === "approved"}
                       accept=".pdf,.docx,.doc,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword"
                       className="hidden"
                       onChange={(e) => {
@@ -1960,7 +2037,7 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
                   </label>
 
                   {/* Tombol Hapus Upload VeriText (Mengosongkan Berkas & Reset Field Metadata yang Terisi) */}
-                  {(item.file || item.existing_file_name || item.nomor_dokumen || (item.params && Object.keys(item.params).length > 0)) && (
+                  {(item.file || item.existing_file_name || item.nomor_dokumen || (item.params && Object.keys(item.params).length > 0)) && item.verification_status !== "approved" && (
                     <button
                       type="button"
                       onClick={() => handleClearVeriTextUpload(item.id)}
@@ -2032,7 +2109,8 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
                 )}
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 
@@ -2083,6 +2161,21 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
             <CheckCircle2 className="h-4 w-4" />
             <span>Simpan</span>
           </button>
+
+          {initialData && (
+            <button
+              type="button"
+              disabled={isSaveDisabled}
+              onClick={() => handleSubmitForm("review")}
+              className={`inline-flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-xs transition shadow-md ${isSaveDisabled
+                ? "bg-slate-200 text-slate-400 border border-slate-300 cursor-not-allowed shadow-none"
+                : "bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-500/20 cursor-pointer"
+                }`}
+              title="Kirim ulang berkas perbaikan / cicilan ke Biro 01">
+              <Send className="h-4 w-4" />
+              <span>Kirim Ulang ke Biro 01</span>
+            </button>
+          )}
         </div>
       </div>
 

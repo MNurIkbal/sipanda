@@ -32,7 +32,7 @@ class DocumentRepository {
 
     if (unit_kerja && unit_kerja !== 'ALL') {
       params.push(unit_kerja.trim());
-      baseWhere += ` AND d.unit_kerja = $${params.length}`;
+      baseWhere += ` AND EXISTS (SELECT 1 FROM users uppk_f WHERE uppk_f.id = COALESCE(d.ppk_id, d.created_by_id) AND uppk_f.unit_kerja = $${params.length})`;
     }
 
     if (jenis_dokumen && jenis_dokumen !== 'ALL') {
@@ -59,8 +59,7 @@ class DocumentRepository {
         LOWER(COALESCE(d.perihal, '')) LIKE $${params.length} OR
         LOWER(COALESCE(d.jenis_dokumen, '')) LIKE $${params.length} OR
         LOWER(COALESCE(d.pihak_eksternal, '')) LIKE $${params.length} OR
-        LOWER(d.ppk_name) LIKE $${params.length} OR
-        LOWER(d.unit_kerja) LIKE $${params.length} OR
+        EXISTS (SELECT 1 FROM users uppk_s WHERE uppk_s.id = COALESCE(d.ppk_id, d.created_by_id) AND (LOWER(uppk_s.full_name) LIKE $${params.length} OR LOWER(uppk_s.unit_kerja) LIKE $${params.length})) OR
         LOWER(COALESCE(d.nomor_agenda, '')) LIKE $${params.length}
       )`;
     }
@@ -73,6 +72,12 @@ class DocumentRepository {
     let query = `
       SELECT 
         d.*,
+        COALESCE(mk.nama, d.kategori) as kategori_nama,
+        COALESCE(mjd.nama, d.jenis_dokumen) as jenis_dokumen_nama,
+        COALESCE(mjp.nama, d.jenis_tagihan) as jenis_tagihan_nama,
+        uv.full_name as verifikator_name,
+        uppk.full_name as ppk_name,
+        uppk.unit_kerja as unit_kerja,
         u.full_name as verified_by_name,
         u.unit_kerja as verified_by_unit,
         u.role as verified_by_role,
@@ -91,16 +96,23 @@ class DocumentRepository {
               'uraian', a.uraian,
               'nama_perusahaan', a.nama_perusahaan,
               'params', COALESCE(a.params, a.metadata, '{}'::jsonb),
-              'metadata', COALESCE(a.metadata, a.params, '{}'::jsonb)
+              'metadata', COALESCE(a.metadata, a.params, '{}'::jsonb),
+              'verification_status', COALESCE(a.verification_status, 'pending'),
+              'verification_note', COALESCE(a.verification_note, '')
             )
           ) FILTER (WHERE a.id IS NOT NULL),
           '[]'
         ) as attachments
       FROM payment_documents d
       LEFT JOIN users u ON d.verified_by_id = u.id
+      LEFT JOIN users uppk ON COALESCE(d.ppk_id, d.created_by_id) = uppk.id
+      LEFT JOIN users uv ON d.verifikator_id = uv.id
+      LEFT JOIN master_kategori mk ON mk.id::text = d.kategori::text
+      LEFT JOIN master_jenis_dokumen mjd ON mjd.id::text = d.jenis_dokumen::text
+      LEFT JOIN master_jenis_pembayaran mjp ON mjp.id::text = d.jenis_tagihan::text
       LEFT JOIN document_attachments a ON d.id = a.document_id
       ${baseWhere}
-      GROUP BY d.id, u.full_name, u.unit_kerja, u.role
+      GROUP BY d.id, u.full_name, u.unit_kerja, u.role, uppk.full_name, uppk.unit_kerja, uv.full_name, mk.nama, mjd.nama, mjp.nama
       ORDER BY d.id DESC
     `;
 
@@ -138,6 +150,12 @@ class DocumentRepository {
     const query = `
       SELECT 
         d.*,
+        COALESCE(mk.nama, d.kategori) as kategori_nama,
+        COALESCE(mjd.nama, d.jenis_dokumen) as jenis_dokumen_nama,
+        COALESCE(mjp.nama, d.jenis_tagihan) as jenis_tagihan_nama,
+        uv.full_name as verifikator_name,
+        uppk.full_name as ppk_name,
+        uppk.unit_kerja as unit_kerja,
         u.full_name as verified_by_name,
         u.unit_kerja as verified_by_unit,
         u.role as verified_by_role,
@@ -156,16 +174,23 @@ class DocumentRepository {
               'uraian', a.uraian,
               'nama_perusahaan', a.nama_perusahaan,
               'params', COALESCE(a.params, a.metadata, '{}'::jsonb),
-              'metadata', COALESCE(a.metadata, a.params, '{}'::jsonb)
+              'metadata', COALESCE(a.metadata, a.params, '{}'::jsonb),
+              'verification_status', COALESCE(a.verification_status, 'pending'),
+              'verification_note', COALESCE(a.verification_note, '')
             )
           ) FILTER (WHERE a.id IS NOT NULL),
           '[]'
         ) as attachments
       FROM payment_documents d
       LEFT JOIN users u ON d.verified_by_id = u.id
+      LEFT JOIN users uppk ON COALESCE(d.ppk_id, d.created_by_id) = uppk.id
+      LEFT JOIN users uv ON d.verifikator_id = uv.id
+      LEFT JOIN master_kategori mk ON mk.id::text = d.kategori::text
+      LEFT JOIN master_jenis_dokumen mjd ON mjd.id::text = d.jenis_dokumen::text
+      LEFT JOIN master_jenis_pembayaran mjp ON mjp.id::text = d.jenis_tagihan::text
       LEFT JOIN document_attachments a ON d.id = a.document_id
       WHERE d.id = $1
-      GROUP BY d.id, u.full_name, u.unit_kerja, u.role
+      GROUP BY d.id, u.full_name, u.unit_kerja, u.role, uppk.full_name, uppk.unit_kerja, uv.full_name, mk.nama, mjd.nama, mjp.nama
     `;
 
     const res = await db.query(query, [id]);
@@ -190,11 +215,11 @@ class DocumentRepository {
       const docQuery = `
         INSERT INTO payment_documents (
           nomor_surat, nomor_agenda, nama_kegiatan, kategori,
-          ppk_name, unit_kerja, nilai_pembayaran, status,
+          ppk_id, nilai_pembayaran, status,
           legend_status, legend_color, created_by_id,
           jenis_dokumen, jenis_tagihan, perihal, tanggal_dokumen, tanggal_diterima,
-          pihak_eksternal, keterangan, verifikator_id, verifikator_name, sumber_anggaran
-        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
+          pihak_eksternal, keterangan, verifikator_id, sumber_anggaran
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
         RETURNING *
       `;
 
@@ -203,8 +228,7 @@ class DocumentRepository {
         docData.nomor_agenda,
         docData.nama_kegiatan || docData.perihal || 'Pengajuan Pembayaran',
         docData.kategori || docData.jenis_dokumen || 'LS-Kontraktual',
-        docData.ppk_name,
-        docData.unit_kerja,
+        docData.ppk_id || docData.created_by_id || null,
         docData.nilai_pembayaran,
         docData.status || 'menunggu_verifikasi',
         'Menunggu Verifikasi',
@@ -218,7 +242,6 @@ class DocumentRepository {
         docData.pihak_eksternal || '',
         docData.keterangan || '',
         docData.verifikator_id ? parseInt(docData.verifikator_id, 10) : null,
-        docData.verifikator_name || null,
         docData.sumber_anggaran || '',
       ];
 
@@ -275,8 +298,7 @@ class DocumentRepository {
 
     const allowedFields = [
       'nomor_surat',
-      'ppk_name',
-      'unit_kerja',
+      'ppk_id',
       'nama_kegiatan',
       'kategori',
       'nilai_pembayaran',
@@ -297,12 +319,12 @@ class DocumentRepository {
       'keterangan',
       'sumber_anggaran',
       'verifikator_id',
-      'verifikator_name',
       'bast_generated',
       'bap_generated',
       'bapp_generated',
       'ppd_generated',
       'official_docs_data',
+      'official_docs_verification',
     ];
 
     for (const key of allowedFields) {
@@ -359,10 +381,40 @@ class DocumentRepository {
     return inserted;
   }
 
-  async updateAttachment(attachmentId, { document_type, nomor_dokumen, tanggal_dokumen, nilai_pembayaran, uraian, nama_perusahaan, params, metadata }) {
+  async findAttachmentById(attachmentId) {
+    const res = await db.query('SELECT * FROM document_attachments WHERE id = $1', [attachmentId]);
+    return res.rows[0] || null;
+  }
+
+  async updateAttachment(attachmentId, { document_type, nomor_dokumen, tanggal_dokumen, nilai_pembayaran, uraian, nama_perusahaan, params, metadata, file_name, file_path, file_size, mime_type, verification_status, verification_note }) {
     const fields = [];
     const values = [];
     let idx = 1;
+
+    if (file_name !== undefined) {
+      fields.push(`file_name = $${idx++}`);
+      values.push(file_name);
+    }
+    if (file_path !== undefined) {
+      fields.push(`file_path = $${idx++}`);
+      values.push(file_path);
+    }
+    if (file_size !== undefined) {
+      fields.push(`file_size = $${idx++}`);
+      values.push(file_size);
+    }
+    if (mime_type !== undefined) {
+      fields.push(`mime_type = $${idx++}`);
+      values.push(mime_type);
+    }
+    if (verification_status !== undefined) {
+      fields.push(`verification_status = $${idx++}`);
+      values.push(verification_status);
+    }
+    if (verification_note !== undefined) {
+      fields.push(`verification_note = $${idx++}`);
+      values.push(verification_note);
+    }
 
     if (document_type !== undefined) {
       fields.push(`document_type = $${idx++}`);

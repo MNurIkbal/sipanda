@@ -22,7 +22,12 @@ import { getOfficialDocHtml } from "@/lib/officialDocPdf";
 interface VerifyModalProps {
   document: PaymentDocument;
   onClose: () => void;
-  onVerify: (action: "approve" | "reject", message: string, passphrase?: string) => Promise<boolean | void>;
+  onVerify: (
+    action: "approve" | "reject",
+    message: string,
+    passphrase?: string,
+    extraPayload?: { attachment_decisions?: any[]; official_decisions?: Record<string, any> }
+  ) => Promise<boolean | void>;
   onAdvanceStage: (stage: string, label: string, note?: string) => Promise<boolean | void>;
   loading: boolean;
 }
@@ -37,14 +42,36 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
   // Simpan state dokumen lokal agar perubahan tahapan langsung terupdate seketika tanpa perlu tutup/buka modal
   const [currentDoc, setCurrentDoc] = useState<PaymentDocument>(initialDoc);
 
-  // Sync state lokal jika props berubah
+  // Sync state lokal dan keputusan per-dokumen jika props berubah
   useEffect(() => {
     setCurrentDoc(initialDoc);
+    const nextDecisions: Record<string, "approve" | "reject"> = {};
+    const nextNotes: Record<string, string> = {};
+    (initialDoc.attachments || []).forEach((att: any, idx: number) => {
+      const key = `att_${att.id || idx}`;
+      if (att.verification_status === "rejected") {
+        nextDecisions[key] = "reject";
+        nextNotes[key] = att.verification_note || "";
+      } else {
+        nextDecisions[key] = "approve";
+      }
+    });
+    const offVerif = (initialDoc as any).official_docs_verification || {};
+    (["BAST", "BAP", "BAPP"] as const).forEach((t) => {
+      const key = `official_${t}`;
+      if (offVerif[t]?.status === "rejected") {
+        nextDecisions[key] = "reject";
+        nextNotes[key] = offVerif[t]?.note || "";
+      } else {
+        nextDecisions[key] = "approve";
+      }
+    });
+    setDocDecisions(nextDecisions);
+    setDocRejectNotes(nextNotes);
   }, [initialDoc]);
 
-  // Cek apakah dokumen sudah pernah disetujui atau berada di tahapan setelah disetujui
+  // Cek apakah dokumen sudah berada di tahapan pencairan (setelah verifikasi dokumen selesai)
   const isAlreadyApproved = [
-    "lengkap_valid",
     "sedang_diproses",
     "pengajuan_kppn",
     "menunggu_pencairan",
@@ -218,37 +245,65 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
   const executeVerification = async (passphraseToUse: string) => {
     const enteredPassphrase = (passphraseToUse || passphrase || "VERIFIED").trim();
 
-    const uncheckeds = requiredDocs.filter((d) => !checkedDocs[d]);
-    let autoRejectMsg = "";
-    if (verifyAction === "reject") {
-      let uncompletedPart = "";
-      if (uncheckeds.length > 0) {
-        const numberedList = uncheckeds.map((doc, i) => `${i + 1}. ${doc}`).join("\n");
-        uncompletedPart = `Dokumen ditolak karena kelengkapan berkas belum terpenuhi:\n${numberedList}`;
-      }
+    const attachmentDecisions = (currentDoc.attachments || []).map((att: any, idx: number) => {
+      const key = `att_${att.id || idx}`;
+      const dec = docDecisions[key] || "approve";
+      return {
+        id: att.id,
+        status: dec === "reject" ? "rejected" : "approved",
+        note: dec === "reject" ? (docRejectNotes[key] || "").trim() : "",
+      };
+    });
 
-      const userCustomNote = verifyMessage.trim();
-      if (uncompletedPart && userCustomNote) {
-        autoRejectMsg = `${uncompletedPart}\n\nCatatan Tambahan Verifikator:\n${userCustomNote}`;
-      } else if (uncompletedPart) {
-        autoRejectMsg = uncompletedPart;
-      } else {
-        autoRejectMsg = userCustomNote ? `Catatan Tambahan Verifikator:\n${userCustomNote}` : "";
-      }
-    } else {
-      autoRejectMsg = verifyMessage.trim();
-    }
+    const officialDecisions: Record<string, { status: string; note: string }> = {};
+    (["BAST", "BAP", "BAPP"] as const).forEach((t) => {
+      const isGen = t === "BAST" ? currentDoc.bast_generated : t === "BAP" ? currentDoc.bap_generated : currentDoc.bapp_generated;
+      if (!isGen) return;
+      const key = `official_${t}`;
+      const dec = docDecisions[key] || "approve";
+      officialDecisions[t] = {
+        status: dec === "reject" ? "rejected" : "approved",
+        note: dec === "reject" ? (docRejectNotes[key] || "").trim() : "",
+      };
+    });
 
-    const hasMissingRejectNote = Object.entries(docDecisions).some(
-      ([key, decision]) => decision === "reject" && !(docRejectNotes[key] || "").trim()
-    );
+    const hasMissingRejectNote =
+      attachmentDecisions.some((d) => d.status === "rejected" && !d.note) ||
+      Object.values(officialDecisions).some((d) => d.status === "rejected" && !d.note);
     if (hasMissingRejectNote) {
       setFieldError("Komentar penolakan wajib diisi untuk setiap dokumen yang ditolak.");
       return;
     }
 
+    const hasAnyReject =
+      attachmentDecisions.some((d) => d.status === "rejected") ||
+      Object.values(officialDecisions).some((d) => d.status === "rejected");
+    const effectiveAction: "approve" | "reject" = hasAnyReject ? "reject" : "approve";
+
+    let autoRejectMsg = "";
+    if (effectiveAction === "reject") {
+      const rejectedLines: string[] = [];
+      (currentDoc.attachments || []).forEach((att: any, idx: number) => {
+        const key = `att_${att.id || idx}`;
+        if ((docDecisions[key] || "approve") === "reject") {
+          rejectedLines.push(`- ${att.document_type || att.file_name}: ${(docRejectNotes[key] || "").trim()}`);
+        }
+      });
+      (["BAST", "BAP", "BAPP"] as const).forEach((t) => {
+        const key = `official_${t}`;
+        if (officialDecisions[t]?.status === "rejected") {
+          rejectedLines.push(`- ${t}: ${officialDecisions[t].note}`);
+        }
+      });
+      const detailText = rejectedLines.length > 0 ? `Dokumen ditolak:\n${rejectedLines.join("\n")}` : "";
+      const userCustomNote = verifyMessage.trim();
+      autoRejectMsg = userCustomNote ? `${detailText}\n\nCatatan Tambahan Verifikator:\n${userCustomNote}` : detailText;
+    } else {
+      autoRejectMsg = verifyMessage.trim();
+    }
+
     const validation = verifyDocumentSchema.validate({
-      action: verifyAction,
+      action: effectiveAction,
       pesan: autoRejectMsg,
     });
 
@@ -258,19 +313,14 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
     }
 
     setFieldError(null);
-    const result = await onVerify(verifyAction, autoRejectMsg, enteredPassphrase);
+    const result = await onVerify(effectiveAction, autoRejectMsg, enteredPassphrase, {
+      attachment_decisions: attachmentDecisions,
+      official_decisions: officialDecisions,
+    });
     if (result !== false) {
       setShowPassphraseModal(false);
-      if (verifyAction === "approve") {
-        setCurrentDoc((prev) => ({
-          ...prev,
-          status: "lengkap_valid",
-          legend_status: "Lengkap / Valid (Disetujui)",
-          legend_color: "emerald",
-        }));
-      }
+      onClose();
     } else {
-      // Jika onVerify mengembalikan false (misal passphrase salah), tampilkan error di modal
       setFieldError("Passphrase tidak valid atau verifikasi ditolak!");
     }
   };
@@ -489,7 +539,7 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
                         </div>
                         {decision === "reject" && (
                           <textarea
-                            rows={2}
+                            rows={4}
                             value={docRejectNotes[docKey] || ""}
                             onClick={(e) => e.stopPropagation()}
                             onChange={(e) => {
@@ -497,7 +547,7 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
                               if (fieldError) setFieldError(null);
                             }}
                             placeholder="Komentar penolakan dokumen ini (wajib diisi)..."
-                            className="w-full px-2.5 py-1.5 rounded-lg border border-rose-200 bg-white text-[11px] text-slate-700 focus:outline-none focus:border-rose-400 resize-y"
+                            className="w-full min-h-[96px] px-3 py-2 rounded-lg border border-rose-200 bg-white text-xs text-slate-700 focus:outline-none focus:border-rose-400 resize-y"
                           />
                         )}
                       </div>
@@ -510,9 +560,9 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
                     <h4 className="font-bold text-slate-800 text-xs">Berkas Resmi (BAST, BAP, BAPP)</h4>
                     {(
                       [
-                        { type: "BAST" as const, label: "Berita Acara Serah Terima (BAST)", generated: Boolean(currentDoc.bast_generated), data: (currentDoc as any).bast_data || {} },
-                        { type: "BAP" as const, label: "Berita Acara Pembayaran (BAP)", generated: Boolean(currentDoc.bap_generated), data: (currentDoc as any).bap_data || {} },
-                        { type: "BAPP" as const, label: "Berita Acara Penyelesaian Pekerjaan (BAPP)", generated: Boolean(currentDoc.bapp_generated), data: (currentDoc as any).bapp_data || {} },
+                        { type: "BAST" as const, label: "Berita Acara Serah Terima (BAST)", generated: Boolean(currentDoc.bast_generated), data: (currentDoc as any).official_docs_data?.BAST?.formData || (currentDoc as any).official_docs_data?.BAST || (currentDoc as any).bast_data || {} },
+                        { type: "BAP" as const, label: "Berita Acara Pembayaran (BAP)", generated: Boolean(currentDoc.bap_generated), data: (currentDoc as any).official_docs_data?.BAP?.formData || (currentDoc as any).official_docs_data?.BAP || (currentDoc as any).bap_data || {} },
+                        { type: "BAPP" as const, label: "Berita Acara Penyelesaian Pekerjaan (BAPP)", generated: Boolean(currentDoc.bapp_generated), data: (currentDoc as any).official_docs_data?.BAPP?.formData || (currentDoc as any).official_docs_data?.BAPP || (currentDoc as any).bapp_data || {} },
                       ] as const
                     )
                       .filter((o) => o.generated)
@@ -579,7 +629,7 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
                             </div>
                             {decision === "reject" && (
                               <textarea
-                                rows={2}
+                                rows={4}
                                 value={docRejectNotes[docKey] || ""}
                                 onClick={(e) => e.stopPropagation()}
                                 onChange={(e) => {
@@ -587,7 +637,7 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
                                   if (fieldError) setFieldError(null);
                                 }}
                                 placeholder="Komentar penolakan dokumen ini (wajib diisi)..."
-                                className="w-full px-2.5 py-1.5 rounded-lg border border-rose-200 bg-white text-[11px] text-slate-700 focus:outline-none focus:border-rose-400 resize-y"
+                                className="w-full min-h-[96px] px-3 py-2 rounded-lg border border-rose-200 bg-white text-xs text-slate-700 focus:outline-none focus:border-rose-400 resize-y"
                               />
                             )}
                           </div>
@@ -662,28 +712,6 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
                 })()}
               </div>
             </div>
-              {/* Daftar Referensi Kelengkapan Dokumen (Tanpa Checklist) */}
-              <div className="border border-slate-200 rounded-xl p-4 bg-slate-50/50 space-y-2.5">
-                <div className="flex items-center justify-between border-b border-slate-200/80 pb-2">
-                  <div className="flex items-center gap-2 text-slate-800 font-bold text-xs md:text-sm">
-                    <FileCheck2 className="h-4 w-4 text-blue-600" />
-                    <span>Daftar Referensi Kelengkapan Dokumen ({requiredDocs.length})</span>
-                  </div>
-                  {loadingMaster && (
-                    <span className="text-slate-400 text-[11px] animate-pulse">Memuat master dokumen...</span>
-                  )}
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {requiredDocs.map((docName, idx) => (
-                    <span
-                      key={idx}
-                      className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-[11px] font-medium text-slate-700"
-                    >
-                      {docName}
-                    </span>
-                  ))}
-                </div>
-              </div>
               {false && (
                 <div className="border border-slate-200 rounded-xl p-4 bg-slate-50/50 space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-200/80 pb-2.5">
@@ -750,37 +778,6 @@ export const VerifyModal: React.FC<VerifyModalProps> = ({
                 </div>
               </div>
               )}
-
-              {/* Status Keputusan Otomatis dari Hasil Checklist */}
-              <div className="flex items-center justify-between p-3.5 rounded-xl border bg-slate-50 border-slate-200">
-                <div className="flex flex-wrap items-center justify-between gap-3 w-full">
-                  <span className="font-bold text-slate-700">Keputusan Verifikasi:</span>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setVerifyAction("approve")}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-extrabold text-xs border transition cursor-pointer ${
-                        verifyAction === "approve"
-                          ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
-                          : "bg-white text-slate-600 border-slate-200 hover:bg-emerald-50 hover:text-emerald-700"
-                      }`}
-                    >
-                      <Check className="h-3.5 w-3.5" /> Disetujui
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setVerifyAction("reject")}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full font-extrabold text-xs border transition cursor-pointer ${
-                        verifyAction === "reject"
-                          ? "bg-rose-600 text-white border-rose-600 shadow-xs"
-                          : "bg-white text-slate-600 border-slate-200 hover:bg-rose-50 hover:text-rose-700"
-                      }`}
-                    >
-                      <AlertTriangle className="h-3.5 w-3.5" /> Ditolak
-                    </button>
-                  </div>
-                </div>
-              </div>
 
               <div>
                 <label className="block font-bold text-slate-700 mb-1.5">

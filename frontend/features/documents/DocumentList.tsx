@@ -487,7 +487,7 @@ export const DocumentList: React.FC<DocumentListProps> = ({
                     <td className="px-5 py-3.5">
                       <div className="max-w-xs md:max-w-sm">
                         <div className="font-bold text-slate-900 leading-snug group-hover:text-blue-950 transition-colors">
-                          {doc.jenis_dokumen}
+                          {(doc as any).jenis_dokumen_nama || (doc as any).jenis_tagihan_nama || doc.jenis_dokumen}
                         </div>
                         <div className="text-xs text-slate-600 font-medium mt-0.5">{doc.perihal}</div>
                       </div>
@@ -592,7 +592,7 @@ export const DocumentList: React.FC<DocumentListProps> = ({
                               </button>
 
                               {currentUser?.role !== "biro_01" && currentUser?.role !== "delegate" &&
-                                (doc.status === "draft" || doc.status === "dikembalikan" || doc.status === "ditolak") &&
+                                doc.status !== ("done" as any) &&
                                 onOpenEdit && (
                                   <button
                                     type="button"
@@ -611,7 +611,8 @@ export const DocumentList: React.FC<DocumentListProps> = ({
                                   </button>
                                 )}
 
-                              {(currentUser?.role === "biro_01" || currentUser?.role === "delegate") && doc.status === "review" && (
+                              {(currentUser?.role === "biro_01" || currentUser?.role === "delegate") &&
+                                (doc.status === "review" || doc.status === "lengkap_valid" || doc.status === ("disetujui" as any) || doc.status === ("done" as any)) && (
                                 <button
                                   type="button"
                                   onClick={() => {
