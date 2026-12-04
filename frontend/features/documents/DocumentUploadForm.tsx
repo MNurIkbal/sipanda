@@ -2161,21 +2161,6 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
             <CheckCircle2 className="h-4 w-4" />
             <span>Simpan</span>
           </button>
-
-          {initialData && (
-            <button
-              type="button"
-              disabled={isSaveDisabled}
-              onClick={() => handleSubmitForm("review")}
-              className={`inline-flex items-center gap-2 px-6 py-2.5 rounded-xl font-bold text-xs transition shadow-md ${isSaveDisabled
-                ? "bg-slate-200 text-slate-400 border border-slate-300 cursor-not-allowed shadow-none"
-                : "bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-500/20 cursor-pointer"
-                }`}
-              title="Kirim ulang berkas perbaikan / cicilan ke Biro 01">
-              <Send className="h-4 w-4" />
-              <span>Kirim Ulang ke Biro 01</span>
-            </button>
-          )}
         </div>
       </div>
 

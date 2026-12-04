@@ -461,7 +461,7 @@ export const GenerateOfficialDocModal: React.FC<GenerateOfficialDocModalProps> =
         setPihak2Jabatan("");
         setPihak2Alamat("");
         setPihak2AtasNama("");
-        setTtdKananInstansi("");
+        setTtdKananInstansi(sppbjPerusahaan || "");
         setTtdKananJabatan("");
         setTtdKananNama("");
       } else if (type === "BAP") {
@@ -502,7 +502,7 @@ export const GenerateOfficialDocModal: React.FC<GenerateOfficialDocModalProps> =
         setPihak2Jabatan("");
         setPihak2Alamat("");
         setPihak2AtasNama("");
-        setTtdKananInstansi("");
+        setTtdKananInstansi(sppbjPerusahaan || "");
         setTtdKananJabatan("");
         setTtdKananNama("");
       } else {
@@ -534,7 +534,7 @@ export const GenerateOfficialDocModal: React.FC<GenerateOfficialDocModalProps> =
         setPihak2Jabatan("");
         setPihak2Alamat("");
         setPihak2AtasNama("");
-        setTtdKananInstansi("");
+        setTtdKananInstansi(sppbjPerusahaan || "");
         setTtdKananJabatan("");
         setTtdKananNama("");
       }
