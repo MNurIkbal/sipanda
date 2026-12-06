@@ -409,10 +409,8 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
                   className="text-xs border border-slate-300 bg-white hover:bg-slate-50 rounded-xl px-3 py-2 font-bold text-slate-800 outline-none cursor-pointer transition shadow-2xs"
                 >
                   <option value="ALL">Semua Status</option>
-                  <option value="draft">Draft</option>
                   <option value="submit_dokumen">Submit Dokumen</option>
                   <option value="review">Review</option>
-                  <option value="dikembalikan">Ditolak</option>
                   <option value="menunggu_verifikasi_ulang">Pengajuan Ulang</option>
                   <option value="lengkap_valid">Disetujui</option>
                 </select>
@@ -846,6 +844,10 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
                                   Boolean((doc as any).bast_signed_file) &&
                                   Boolean((doc as any).bap_signed_file) &&
                                   Boolean((doc as any).bapp_signed_file) &&
+                                  !(doc.attachments || []).some((a: any) => a.verification_status === "rejected") &&
+                                  !["BAST", "BAP", "BAPP"].some(
+                                    (t) => (doc as any).official_docs_verification?.[t]?.status === "rejected"
+                                  ) &&
                                   (doc.status === "draft" ||
                                     doc.status === "dikembalikan" ||
                                     doc.status === "ditolak" ||

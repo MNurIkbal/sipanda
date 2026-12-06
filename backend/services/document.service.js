@@ -89,6 +89,20 @@ class DocumentService {
       };
     });
 
+    const seenDocTypes = new Set();
+    for (const att of attachments) {
+      const normalizedType = String(att.document_type || '').trim().toLowerCase();
+      if (normalizedType) {
+        if (seenDocTypes.has(normalizedType)) {
+          throw Object.assign(
+            new Error(`Judul dokumen "${att.document_type}" tidak boleh sama dengan dokumen pendukung lainnya!`),
+            { statusCode: 400 }
+          );
+        }
+        seenDocTypes.add(normalizedType);
+      }
+    }
+
     const docStatus = status === 'draft' ? 'draft' : 'menunggu_verifikasi';
 
     const newDoc = await documentRepository.create({
@@ -109,6 +123,9 @@ class DocumentService {
       sumber_anggaran: data.sumber_anggaran || '',
       verifikator_id: data.verifikator_id ? parseInt(data.verifikator_id, 10) : null,
       verifikator_name: data.verifikator_name || null,
+      jenis_dokumen_id: data.jenis_dokumen_id ? parseInt(data.jenis_dokumen_id, 10) : null,
+      kategori_id: data.kategori_id ? parseInt(data.kategori_id, 10) : null,
+      jenis_tagihan_id: data.jenis_tagihan_id ? parseInt(data.jenis_tagihan_id, 10) : null,
       attachments,
       status: docStatus,
       created_by_id: (data.created_by_id || user_id) ? parseInt(data.created_by_id || user_id, 10) : null,
@@ -171,35 +188,38 @@ class DocumentService {
     const effectiveAction = action === 'process' ? 'process' : (hasRejectedAtt || hasRejectedOfficial || action === 'reject') ? 'reject' : 'approve';
 
     if (effectiveAction === 'approve') {
-      // Cek kelengkapan terhadap seluruh master_dokumen
-      const mdRes = await db.query('SELECT nama FROM master_dokumen');
-      const masterNames = mdRes.rows.map((r) => String(r.nama || '').trim().toLowerCase()).filter(Boolean);
+      // Cek kelengkapan terhadap seluruh master_dokumen (cocokkan berdasarkan ID atau nama)
+      const mdRes = await db.query('SELECT id, nama FROM master_dokumen WHERE is_active IS NOT FALSE');
+      const masterRows = mdRes.rows.map((r) => ({
+        id: String(r.id),
+        nama: String(r.nama || '').trim().toLowerCase(),
+      })).filter((r) => r.nama);
       const approvedMasterSet = new Set();
 
       const approvedAtts = attachments.filter((a) => a.verification_status === 'approved' || !Array.isArray(attachment_decisions));
       for (const att of approvedAtts) {
         const dt = String(att.document_type || '').trim().toLowerCase();
         if (!dt) continue;
-        const matched = masterNames.find((m) => m === dt || m.includes(dt) || dt.includes(m));
-        if (matched) approvedMasterSet.add(matched);
+        const matched = masterRows.find((m) => m.id === dt || m.nama === dt || m.nama.includes(dt) || dt.includes(m.nama));
+        if (matched) approvedMasterSet.add(matched.id);
       }
 
       if (refreshedDoc.bast_generated && nextOfficialVerif.BAST?.status !== 'rejected') {
-        const matched = masterNames.find((m) => m.includes('bast') || m.includes('serah terima'));
-        if (matched) approvedMasterSet.add(matched);
+        const matched = masterRows.find((m) => m.nama.includes('bast') || m.nama.includes('serah terima'));
+        if (matched) approvedMasterSet.add(matched.id);
       }
       if (refreshedDoc.bap_generated && nextOfficialVerif.BAP?.status !== 'rejected') {
-        const matched = masterNames.find((m) => (m.includes('bap') && !m.includes('bapp')) || m.includes('berita acara pembayaran'));
-        if (matched) approvedMasterSet.add(matched);
+        const matched = masterRows.find((m) => (m.nama.includes('bap') && !m.nama.includes('bapp')) || m.nama.includes('berita acara pembayaran'));
+        if (matched) approvedMasterSet.add(matched.id);
       }
       if (refreshedDoc.bapp_generated && nextOfficialVerif.BAPP?.status !== 'rejected') {
-        const matched = masterNames.find((m) => m.includes('bapp') || m.includes('penyelesaian pekerjaan'));
-        if (matched) approvedMasterSet.add(matched);
+        const matched = masterRows.find((m) => m.nama.includes('bapp') || m.nama.includes('penyelesaian pekerjaan'));
+        if (matched) approvedMasterSet.add(matched.id);
       }
 
-      const isAllMasterComplete = masterNames.length > 0 && approvedMasterSet.size >= masterNames.length;
-      const targetStatus = isAllMasterComplete ? 'done' : 'lengkap_valid';
-      const targetLegend = isAllMasterComplete ? 'Selesai (Done)' : 'Disetujui';
+      const isAllMasterComplete = masterRows.length > 0 && approvedMasterSet.size >= masterRows.length;
+      const targetStatus = isAllMasterComplete ? 'disetujui' : 'diproses';
+      const targetLegend = isAllMasterComplete ? 'Disetujui' : 'Diproses';
 
       const updated = await documentRepository.update(id, {
         status: targetStatus,
@@ -402,7 +422,6 @@ class DocumentService {
     if (upperType === 'BAST') updatePayload.bast_generated = true;
     if (upperType === 'BAP') updatePayload.bap_generated = true;
     if (upperType === 'BAPP') updatePayload.bapp_generated = true;
-    if (upperType === 'PPD') updatePayload.ppd_generated = true;
 
     const updated = await documentRepository.update(id, updatePayload);
 
@@ -445,7 +464,7 @@ class DocumentService {
 
     // Cek apakah ini pengiriman pasca PPD (kategori pengadaan dan sudah disetujui / lengkap_valid / disetujui)
     const isApprovedState = doc.status === 'lengkap_valid' || doc.status === 'disetujui';
-    const isPpdSubmit = Boolean(doc.ppd_generated && isApprovedState);
+    const isPpdSubmit = false;
 
     let targetStatus = 'submit_dokumen';
     let targetLegend = 'Submit Dokumen';
@@ -565,6 +584,15 @@ class DocumentService {
     if (bodyData.sumber_anggaran !== undefined) updatePayload.sumber_anggaran = bodyData.sumber_anggaran.trim();
     if (bodyData.verifikator_id !== undefined) {
       updatePayload.verifikator_id = bodyData.verifikator_id ? parseInt(bodyData.verifikator_id, 10) : null;
+    }
+    if (bodyData.jenis_dokumen_id !== undefined) {
+      updatePayload.jenis_dokumen_id = bodyData.jenis_dokumen_id ? parseInt(bodyData.jenis_dokumen_id, 10) : null;
+    }
+    if (bodyData.kategori_id !== undefined) {
+      updatePayload.kategori_id = bodyData.kategori_id ? parseInt(bodyData.kategori_id, 10) : null;
+    }
+    if (bodyData.jenis_tagihan_id !== undefined) {
+      updatePayload.jenis_tagihan_id = bodyData.jenis_tagihan_id ? parseInt(bodyData.jenis_tagihan_id, 10) : null;
     }
     if (bodyData.verifikator_name !== undefined) {
       updatePayload.verifikator_name = bodyData.verifikator_name ? bodyData.verifikator_name.trim() : null;

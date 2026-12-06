@@ -37,7 +37,7 @@ class DocumentRepository {
 
     if (jenis_dokumen && jenis_dokumen !== 'ALL') {
       params.push(jenis_dokumen.trim());
-      baseWhere += ` AND d.jenis_dokumen = $${params.length}`;
+      baseWhere += ` AND (d.jenis_dokumen_id::text = $${params.length} OR EXISTS (SELECT 1 FROM master_jenis_dokumen mjd WHERE mjd.id = d.jenis_dokumen_id AND LOWER(mjd.nama) = LOWER($${params.length})))`;
     }
 
     // Filter rentang tanggal berdasarkan tanggal_pengajuan atau tanggal_dokumen
@@ -57,7 +57,6 @@ class DocumentRepository {
         LOWER(d.nomor_surat) LIKE $${params.length} OR
         LOWER(COALESCE(d.nama_kegiatan, '')) LIKE $${params.length} OR
         LOWER(COALESCE(d.perihal, '')) LIKE $${params.length} OR
-        LOWER(COALESCE(d.jenis_dokumen, '')) LIKE $${params.length} OR
         LOWER(COALESCE(d.pihak_eksternal, '')) LIKE $${params.length} OR
         EXISTS (SELECT 1 FROM users uppk_s WHERE uppk_s.id = COALESCE(d.ppk_id, d.created_by_id) AND (LOWER(uppk_s.full_name) LIKE $${params.length} OR LOWER(uppk_s.unit_kerja) LIKE $${params.length})) OR
         LOWER(COALESCE(d.nomor_agenda, '')) LIKE $${params.length}
@@ -72,9 +71,9 @@ class DocumentRepository {
     let query = `
       SELECT 
         d.*,
-        COALESCE(mk.nama, d.kategori) as kategori_nama,
-        COALESCE(mjd.nama, d.jenis_dokumen) as jenis_dokumen_nama,
-        COALESCE(mjp.nama, d.jenis_tagihan) as jenis_tagihan_nama,
+        mk.nama as kategori,
+        mjd.nama as jenis_dokumen,
+        mjp.nama as jenis_tagihan,
         uv.full_name as verifikator_name,
         uppk.full_name as ppk_name,
         uppk.unit_kerja as unit_kerja,
@@ -89,7 +88,7 @@ class DocumentRepository {
               'file_path', a.file_path,
               'file_size', a.file_size,
               'mime_type', a.mime_type,
-              'document_type', a.document_type,
+              'document_type', COALESCE(md.nama, a.document_type),
               'nomor_dokumen', a.nomor_dokumen,
               'tanggal_dokumen', a.tanggal_dokumen,
               'nilai_pembayaran', a.nilai_pembayaran,
@@ -107,10 +106,11 @@ class DocumentRepository {
       LEFT JOIN users u ON d.verified_by_id = u.id
       LEFT JOIN users uppk ON COALESCE(d.ppk_id, d.created_by_id) = uppk.id
       LEFT JOIN users uv ON d.verifikator_id = uv.id
-      LEFT JOIN master_kategori mk ON mk.id::text = d.kategori::text
-      LEFT JOIN master_jenis_dokumen mjd ON mjd.id::text = d.jenis_dokumen::text
-      LEFT JOIN master_jenis_pembayaran mjp ON mjp.id::text = d.jenis_tagihan::text
+      LEFT JOIN master_kategori mk ON mk.id = d.kategori_id
+      LEFT JOIN master_jenis_dokumen mjd ON mjd.id = d.jenis_dokumen_id
+      LEFT JOIN master_jenis_pembayaran mjp ON mjp.id = d.jenis_tagihan_id
       LEFT JOIN document_attachments a ON d.id = a.document_id
+      LEFT JOIN master_dokumen md ON md.id::text = TRIM(a.document_type)
       ${baseWhere}
       GROUP BY d.id, u.full_name, u.unit_kerja, u.role, uppk.full_name, uppk.unit_kerja, uv.full_name, mk.nama, mjd.nama, mjp.nama
       ORDER BY d.id DESC
@@ -150,9 +150,9 @@ class DocumentRepository {
     const query = `
       SELECT 
         d.*,
-        COALESCE(mk.nama, d.kategori) as kategori_nama,
-        COALESCE(mjd.nama, d.jenis_dokumen) as jenis_dokumen_nama,
-        COALESCE(mjp.nama, d.jenis_tagihan) as jenis_tagihan_nama,
+        mk.nama as kategori,
+        mjd.nama as jenis_dokumen,
+        mjp.nama as jenis_tagihan,
         uv.full_name as verifikator_name,
         uppk.full_name as ppk_name,
         uppk.unit_kerja as unit_kerja,
@@ -167,7 +167,7 @@ class DocumentRepository {
               'file_path', a.file_path,
               'file_size', a.file_size,
               'mime_type', a.mime_type,
-              'document_type', a.document_type,
+              'document_type', COALESCE(md.nama, a.document_type),
               'nomor_dokumen', a.nomor_dokumen,
               'tanggal_dokumen', a.tanggal_dokumen,
               'nilai_pembayaran', a.nilai_pembayaran,
@@ -185,10 +185,11 @@ class DocumentRepository {
       LEFT JOIN users u ON d.verified_by_id = u.id
       LEFT JOIN users uppk ON COALESCE(d.ppk_id, d.created_by_id) = uppk.id
       LEFT JOIN users uv ON d.verifikator_id = uv.id
-      LEFT JOIN master_kategori mk ON mk.id::text = d.kategori::text
-      LEFT JOIN master_jenis_dokumen mjd ON mjd.id::text = d.jenis_dokumen::text
-      LEFT JOIN master_jenis_pembayaran mjp ON mjp.id::text = d.jenis_tagihan::text
+      LEFT JOIN master_kategori mk ON mk.id = d.kategori_id
+      LEFT JOIN master_jenis_dokumen mjd ON mjd.id = d.jenis_dokumen_id
+      LEFT JOIN master_jenis_pembayaran mjp ON mjp.id = d.jenis_tagihan_id
       LEFT JOIN document_attachments a ON d.id = a.document_id
+      LEFT JOIN master_dokumen md ON md.id::text = TRIM(a.document_type)
       WHERE d.id = $1
       GROUP BY d.id, u.full_name, u.unit_kerja, u.role, uppk.full_name, uppk.unit_kerja, uv.full_name, mk.nama, mjd.nama, mjp.nama
     `;
@@ -214,11 +215,12 @@ class DocumentRepository {
 
       const docQuery = `
         INSERT INTO payment_documents (
-          nomor_surat, nomor_agenda, nama_kegiatan, kategori,
+          nomor_surat, nomor_agenda, nama_kegiatan,
           ppk_id, nilai_pembayaran, status,
           legend_status, legend_color, created_by_id,
-          jenis_dokumen, jenis_tagihan, perihal, tanggal_dokumen, tanggal_diterima,
-          pihak_eksternal, keterangan, verifikator_id, sumber_anggaran
+          perihal, tanggal_dokumen, tanggal_diterima,
+          pihak_eksternal, keterangan, verifikator_id, sumber_anggaran,
+          jenis_dokumen_id, kategori_id, jenis_tagihan_id
         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
         RETURNING *
       `;
@@ -227,15 +229,12 @@ class DocumentRepository {
         docData.nomor_surat,
         docData.nomor_agenda,
         docData.nama_kegiatan || docData.perihal || 'Pengajuan Pembayaran',
-        docData.kategori || docData.jenis_dokumen || 'LS-Kontraktual',
         docData.ppk_id || docData.created_by_id || null,
         docData.nilai_pembayaran,
         docData.status || 'menunggu_verifikasi',
         'Menunggu Verifikasi',
         'amber',
         docData.created_by_id || null,
-        docData.jenis_dokumen || '',
-        docData.jenis_tagihan || '',
         docData.perihal || '',
         docData.tanggal_dokumen || null,
         docData.tanggal_diterima || new Date(),
@@ -243,6 +242,9 @@ class DocumentRepository {
         docData.keterangan || '',
         docData.verifikator_id ? parseInt(docData.verifikator_id, 10) : null,
         docData.sumber_anggaran || '',
+        docData.jenis_dokumen_id ? parseInt(docData.jenis_dokumen_id, 10) : null,
+        docData.kategori_id ? parseInt(docData.kategori_id, 10) : null,
+        docData.jenis_tagihan_id ? parseInt(docData.jenis_tagihan_id, 10) : null,
       ];
 
       const docRes = await client.query(docQuery, docValues);
@@ -300,18 +302,14 @@ class DocumentRepository {
       'nomor_surat',
       'ppk_id',
       'nama_kegiatan',
-      'kategori',
       'nilai_pembayaran',
       'status',
       'catatan_revisi',
       'catatan_verifikasi',
-      'catatan_perbaikan',
       'tanggal_verifikasi',
       'verified_by_id',
       'legend_status',
       'legend_color',
-      'jenis_dokumen',
-      'jenis_tagihan',
       'perihal',
       'tanggal_dokumen',
       'tanggal_diterima',
@@ -319,10 +317,12 @@ class DocumentRepository {
       'keterangan',
       'sumber_anggaran',
       'verifikator_id',
+      'jenis_dokumen_id',
+      'kategori_id',
+      'jenis_tagihan_id',
       'bast_generated',
       'bap_generated',
       'bapp_generated',
-      'ppd_generated',
       'official_docs_data',
       'official_docs_verification',
     ];

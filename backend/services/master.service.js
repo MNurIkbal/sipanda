@@ -134,6 +134,17 @@ class MasterService {
       throw new Error('Jenis dokumen tidak ditemukan!');
     }
 
+    // CEK RELASI 0: Digunakan di tabel payment_documents (kolom jenis_dokumen_id)
+    const checkPayDoc = await db.query(
+      'SELECT COUNT(*) as count FROM payment_documents WHERE jenis_dokumen_id = $1',
+      [id]
+    );
+    if (parseInt(checkPayDoc.rows[0].count, 10) > 0) {
+      throw new Error(
+        `Jenis dokumen "${existing.nama}" tidak dapat dihapus karena sudah berelasi dengan ${checkPayDoc.rows[0].count} dokumen pembayaran!`
+      );
+    }
+
     // CEK RELASI 1: Digunakan di tabel document_attachments
     const checkAtt = await db.query(
       'SELECT COUNT(*) as count FROM document_attachments WHERE LOWER(TRIM(document_type)) = LOWER(TRIM($1))',
@@ -389,18 +400,7 @@ class MasterService {
       throw new Error('Kategori tidak ditemukan!');
     }
 
-    // CEK RELASI 1: Digunakan di tabel master_jenis_tagihan (kolom kategori)
-    const checkTagihan = await db.query(
-      'SELECT COUNT(*) as count FROM master_jenis_tagihan WHERE kategori ILIKE $1',
-      [`%${existing.nama.trim()}%`]
-    );
-    if (parseInt(checkTagihan.rows[0].count, 10) > 0) {
-      throw new Error(
-        `Kategori "${existing.nama}" tidak dapat dihapus karena masih digunakan oleh ${checkTagihan.rows[0].count} jenis tagihan!`
-      );
-    }
-
-    // CEK RELASI 2: Digunakan di tabel payment_documents (kolom kategori atau kategori_pengadaan)
+    // CEK RELASI: Digunakan di tabel payment_documents (kolom kategori atau kategori_pengadaan)
     const checkDoc = await db.query(
       'SELECT COUNT(*) as count FROM payment_documents WHERE LOWER(TRIM(kategori)) = LOWER(TRIM($1)) OR kategori ILIKE $2',
       [existing.nama, `%${existing.nama.trim()}%`]

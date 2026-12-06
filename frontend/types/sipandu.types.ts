@@ -54,7 +54,6 @@ export interface PaymentDocument {
   bast_generated?: boolean;
   bap_generated?: boolean;
   bapp_generated?: boolean;
-  ppd_generated?: boolean;
   official_docs_data?: Record<string, any>;
   official_docs_verification?: Record<string, { status: string; note?: string }>;
   catatan_revisi?: string;

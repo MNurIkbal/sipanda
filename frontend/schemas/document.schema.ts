@@ -222,13 +222,25 @@ export const documentValidationSchema = {
       (doc) => Boolean(doc.file || doc.existing_file_name || doc.existing_file_path)
     );
 
-    // Validasi wajib isi Judul Dokumen untuk setiap item dokumen pendukung
+    // Validasi wajib isi & tidak boleh duplikat Judul Dokumen untuk setiap item dokumen pendukung
+    const seenTitles = new Set<string>();
     (docs || []).forEach((doc) => {
-      if (!doc.jenis_dokumen || !doc.jenis_dokumen.trim()) {
+      const trimmedTitle = (doc.jenis_dokumen || "").trim();
+      if (!trimmedTitle) {
         itemErrors[doc.id] = {
           ...(itemErrors[doc.id] || {}),
           jenis_dokumen: "Judul dokumen wajib diisi!",
         };
+      } else {
+        const normalizedTitle = trimmedTitle.toLowerCase();
+        if (seenTitles.has(normalizedTitle)) {
+          itemErrors[doc.id] = {
+            ...(itemErrors[doc.id] || {}),
+            jenis_dokumen: "Judul dokumen tidak boleh sama dengan dokumen pendukung lainnya!",
+          };
+        } else {
+          seenTitles.add(normalizedTitle);
+        }
       }
     });
 

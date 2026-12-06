@@ -211,8 +211,17 @@ class DocumentController {
       const filePath = `/uploads/${req.file.filename}`;
       const db = require('../config/db');
       await db.query(
-        `UPDATE payment_documents SET ${colMap[upperType]} = $1, updated_at = NOW() WHERE id = $2`,
-        [filePath, parseInt(id, 10)]
+        `UPDATE payment_documents
+         SET ${colMap[upperType]} = $1,
+             official_docs_verification = jsonb_set(
+               COALESCE(official_docs_verification, '{}'::jsonb),
+               ARRAY[$3],
+               '{"status": "pending", "note": ""}'::jsonb,
+               true
+             ),
+             updated_at = NOW()
+         WHERE id = $2`,
+        [filePath, parseInt(id, 10), upperType]
       );
 
       return successResponse(res, `File ${upperType} bertanda tangan basah berhasil diunggah.`, {

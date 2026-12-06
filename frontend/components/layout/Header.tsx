@@ -304,17 +304,6 @@ export const Header: React.FC<HeaderProps> = ({
                               key={notif.id}
                               onClick={() => {
                                 markNotificationAsRead(notif.id);
-                                const doc = documents.find((d) => d.id === notif.document_id || d.nomor_surat === notif.nomor_surat);
-                                if (doc) {
-                                  setShowNotificationMenu(false);
-                                  if ((currentUser?.role === "biro_01" || currentUser?.role === "delegate") && (notif.type === "new_submission" || notif.type === "resubmission")) {
-                                    openVerifyModal(doc);
-                                  } else if (currentUser?.role === "ppk" && notif.type === "rejected") {
-                                    openRevisiModal(doc);
-                                  } else {
-                                    openDetailModal(doc);
-                                  }
-                                }
                               }}
                               className={`p-3.5 hover:bg-slate-50/80 transition cursor-pointer flex items-start gap-3 text-left relative ${
                                 isUnread ? "bg-blue-50/20" : "bg-white opacity-85"

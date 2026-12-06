@@ -117,18 +117,35 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
   );
   const [verifikatorOptions, setVerifikatorOptions] = useState<{ label: string; value: string }[]>([]);
   const [masterDokumenOptions, setMasterDokumenOptions] = useState<{ label: string; value: string }[]>([]);
+  const [deleteConfirmDoc, setDeleteConfirmDoc] = useState<{
+    item: SupportingDocumentItem;
+    isDb: boolean;
+    title: string;
+  } | null>(null);
 
   const fetchMasterDokumenOptions = useCallback((query?: string) => {
-    sipanduApi.getMasterDokumen({ search: query || undefined, limit: 30 }).then((res) => {
+    sipanduApi.getMasterDokumen({ search: query || undefined, limit: query ? 30 : 100 }).then((res) => {
       if (res.success && Array.isArray(res.data)) {
-        setMasterDokumenOptions(
-          res.data
-            .filter((d: any) => d.is_active !== false)
-            .map((d: any) => ({
-              label: d.nama || d.nama_dokumen || d.judul,
-              value: d.nama || d.nama_dokumen || d.judul,
-            }))
-        );
+        const fetched = res.data
+          .filter((d: any) => d.is_active !== false)
+          .map((d: any) => ({
+            label: d.nama || d.nama_dokumen || d.judul,
+            value: String(d.id),
+          }));
+        setMasterDokumenOptions((prev) => {
+          if (!query) {
+            const map = new Map<string, { label: string; value: string }>();
+            fetched.forEach((opt: { label: string; value: string }) => map.set(opt.value, opt));
+            prev.forEach((opt) => {
+              if (!map.has(opt.value)) map.set(opt.value, opt);
+            });
+            return Array.from(map.values());
+          }
+          const map = new Map<string, { label: string; value: string }>();
+          prev.forEach((opt) => map.set(opt.value, opt));
+          fetched.forEach((opt: { label: string; value: string }) => map.set(opt.value, opt));
+          return Array.from(map.values());
+        });
       }
     }).catch(() => {});
   }, []);
@@ -436,6 +453,7 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
     }
 
     setNomorSurat(initialData.nomor_surat || "");
+    setPdfPreviewUrls({});
     setJenisDokumen(initialData.jenis_dokumen || initialData.kategori || "");
     setJenisTagihan((initialData as any)?.jenis_tagihan || "");
     setPerihal(initialData.perihal || initialData.nama_kegiatan || "");
@@ -819,9 +837,18 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
         setSupportingDocs((prev) =>
           prev.map((d) => (d.id === docId ? { ...d, tables: Array.isArray(meta.tables) ? meta.tables : [] } : d))
         );
+        const currentDocItem = supportingDocs.find((d) => d.id === docId);
+        const selectedMasterOpt = masterDokumenOptions.find(
+          (o) => o.value === (currentDocItem?.jenis_dokumen || meta.jenis_dokumen)
+        );
+        const resolvedDocTitle = String(
+          selectedMasterOpt?.label || currentDocItem?.jenis_dokumen || meta.jenis_dokumen || ""
+        ).trim().toLowerCase();
+        const isSppbjDoc = resolvedDocTitle.includes("sppbj");
+
         if (bestNomorDokumen) {
           handleUpdateDocField(docId, "nomor_dokumen", bestNomorDokumen);
-          if (supportingDocs[0]?.id === docId) {
+          if (isSppbjDoc) {
             setNomorSurat(bestNomorDokumen);
             if (formErrors.nomor_surat) {
               setFormErrors((prev) => ({ ...prev, nomor_surat: undefined }));
@@ -829,7 +856,7 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
           }
         } else if (meta.nomor_dokumen && !/^seri$/i.test(String(meta.nomor_dokumen).trim())) {
           handleUpdateDocField(docId, "nomor_dokumen", meta.nomor_dokumen);
-          if (supportingDocs[0]?.id === docId) {
+          if (isSppbjDoc) {
             setNomorSurat(String(meta.nomor_dokumen));
             if (formErrors.nomor_surat) {
               setFormErrors((prev) => ({ ...prev, nomor_surat: undefined }));
@@ -950,6 +977,28 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
       return;
     }
 
+    if (!initialData && nomorSurat.trim()) {
+      const normalizedNomor = nomorSurat.trim().toLowerCase();
+      try {
+        const checkRes = await sipanduApi.getDocuments({ search: nomorSurat.trim(), limit: 20 });
+        const existingList = Array.isArray(checkRes?.data)
+          ? checkRes.data
+          : Array.isArray(checkRes?.data?.documents)
+            ? checkRes.data.documents
+            : [];
+        const isDuplicateNomor = existingList.some(
+          (d: any) => String(d.nomor_surat || "").trim().toLowerCase() === normalizedNomor
+        );
+        if (isDuplicateNomor) {
+          setFormErrors({
+            nomor_surat: `Nomor Surat / Nomor Dokumen "${nomorSurat.trim()}" sudah terdaftar di database!`,
+          });
+          window.scrollTo({ top: 0, behavior: "smooth" });
+          return;
+        }
+      } catch (e) {}
+    }
+
     setFormErrors({});
 
     const formData = new FormData();
@@ -965,10 +1014,20 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
       }
     }
     formData.append("nomor_surat", nomorSurat.trim());
+    const matchedKategori = rawKategoriList.find(
+      (k: any) => String(k.nama || "").trim().toLowerCase() === (kategoriPengadaan || "").trim().toLowerCase()
+    );
+    const matchedTagihan = rawJenisPembayaranList.find(
+      (p: any) => String(p.nama || "").trim().toLowerCase() === jenisTagihan.trim().toLowerCase()
+    );
+
     formData.append("jenis_dokumen", jenisDokumen.trim());
+    if (matchedKategori?.jenis_dokumen_id) formData.append("jenis_dokumen_id", String(matchedKategori.jenis_dokumen_id));
     formData.append("jenis_tagihan", jenisTagihan.trim());
+    if (matchedTagihan?.id) formData.append("jenis_tagihan_id", String(matchedTagihan.id));
     formData.append("kategori_pengadaan", (kategoriPengadaan || "Pengadaan Barang / Jasa").trim());
     formData.append("kategori", (kategoriPengadaan || jenisDokumen || "Pengadaan Barang / Jasa").trim());
+    if (matchedKategori?.id) formData.append("kategori_id", String(matchedKategori.id));
     formData.append("perihal", perihal.trim());
     formData.append("tanggal_dokumen", tanggalDokumen || "");
     formData.append("tanggal_diterima", tanggalDiterima);
@@ -1067,49 +1126,6 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
           </div>
         )}
       </div>
-
-      {initialData && (initialData.status === "dikembalikan" || initialData.status === "ditolak" || Boolean(initialData.catatan_revisi)) && (
-        <div className="bg-white rounded-2xl border border-rose-200 shadow-xs p-6 md:p-7 space-y-4 animate-in fade-in duration-200">
-          <div className="p-4 bg-gradient-to-r from-rose-50/90 to-red-50/90 border border-rose-200 rounded-xl text-rose-900 shadow-2xs">
-            <div className="flex items-center gap-2 font-black text-xs text-rose-900 uppercase tracking-wider mb-1">
-              <span className="p-1 rounded-full bg-rose-200/80 text-rose-700">!</span>
-              <span>CATATAN REVISI DARI VERIFIKATOR BIRO 01:</span>
-            </div>
-            <div className="text-xs font-semibold text-rose-800 leading-relaxed bg-white/80 p-3 rounded-lg border border-rose-200/80 mt-2 whitespace-pre-line">
-              {initialData.catatan_revisi || "masih kurang"}
-            </div>
-          </div>
-
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="font-extrabold text-slate-800 text-xs flex items-center gap-1.5">
-                <span>Penjelasan Catatan Perbaikan PPK (Opsional)</span>
-              </label>
-              <span className="text-[10px] text-slate-400 font-medium">Opsional</span>
-            </div>
-            <textarea
-              rows={3}
-              placeholder="Contoh: Faktur pajak nomor 019283 telah diperbaiki stempelnya, kuitansi materai telah diunggah ulang..."
-              value={catatanPerbaikan}
-              onChange={(e) => {
-                setCatatanPerbaikan(e.target.value);
-                if (formErrors.catatan_perbaikan) {
-                  setFormErrors((prev) => ({ ...prev, catatan_perbaikan: undefined }));
-                }
-              }}
-              className={`w-full px-4 py-3 rounded-xl border bg-white placeholder:text-slate-400 focus:outline-none focus:ring-1 text-xs font-medium leading-relaxed transition ${formErrors.catatan_perbaikan
-                ? "border-red-400 focus:border-red-500 focus:ring-red-400 bg-red-50/20"
-                : "border-slate-200/90 focus:border-blue-500 focus:ring-blue-500"
-                }`}
-            />
-            {formErrors.catatan_perbaikan && (
-              <p className="text-[11px] text-red-500 font-semibold mt-1">
-                {formErrors.catatan_perbaikan}
-              </p>
-            )}
-          </div>
-        </div>
-      )}
 
       <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-6 md:p-8">
         <div className="pb-4 mb-6 border-b border-slate-100 flex items-center justify-between">
@@ -1599,9 +1615,26 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
                 {!isDocApproved && (
                   <button
                     type="button"
-                    onClick={() => requestRemoveSupportingDoc(item)}
+                    onClick={() =>
+                      setDeleteConfirmDoc({
+                        item,
+                        isDb: Boolean(item.existing_file_name || item.existing_file_path),
+                        title:
+                          masterDokumenOptions.find(
+                            (o) =>
+                              o.value === String(item.jenis_dokumen || "") ||
+                              o.label.trim().toLowerCase() === String(item.jenis_dokumen || "").trim().toLowerCase()
+                          )?.label ||
+                          item.jenis_dokumen ||
+                          `Dokumen ${index + 1}`,
+                      })
+                    }
                     className="text-slate-400 hover:text-rose-600 transition p-1 cursor-pointer"
-                    title="Hapus baris dokumen ini"
+                    title={
+                      item.existing_file_name || item.existing_file_path
+                        ? "Hapus data dokumen dari database"
+                        : "Hapus komponen dokumen ini"
+                    }
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -1610,7 +1643,7 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
 
               {isDocRejected && item.verification_note && (
                 <div className="mb-3 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs">
-                  <span className="font-bold">Catatan Penolakan Biro 01:</span> {item.verification_note}
+                  <span className="font-bold">Catatan Penolakan:</span> {item.verification_note}
                 </div>
               )}
 
@@ -1618,11 +1651,27 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
                 <SelectSearch
                   label="Judul Dokumen"
                   required
-                  disabled={isDocApproved}
+                  disabled={isDocApproved || isDocRejected}
                   placeholder="Pilih judul dokumen sesuai Master Data..."
                   searchPlaceholder="Cari judul dokumen..."
-                  value={item.jenis_dokumen}
-                  onChange={(val) => handleUpdateDocField(item.id, "jenis_dokumen", val)}
+                  value={
+                    masterDokumenOptions.find(
+                      (o) =>
+                        o.value === String(item.jenis_dokumen || "") ||
+                        o.label.trim().toLowerCase() === String(item.jenis_dokumen || "").trim().toLowerCase()
+                    )?.value || item.jenis_dokumen
+                  }
+                  onChange={(val) => {
+                    handleUpdateDocField(item.id, "jenis_dokumen", val);
+                    const selectedOpt = masterDokumenOptions.find((o) => o.value === val);
+                    const titleText = String(selectedOpt?.label || val || "").trim().toLowerCase();
+                    if (titleText.includes("sppbj") && item.nomor_dokumen) {
+                      setNomorSurat(item.nomor_dokumen);
+                      if (formErrors.nomor_surat) {
+                        setFormErrors((prev) => ({ ...prev, nomor_surat: undefined }));
+                      }
+                    }
+                  }}
                   onSearch={fetchMasterDokumenOptions}
                   options={masterDokumenOptions}
                   error={formErrors.supporting_doc_items?.[item.id]?.jenis_dokumen}
@@ -1880,22 +1929,18 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
                                     {isLongValue ? (
                                       <textarea
                                         rows={paramKey === "Markdown" ? 16 : 3}
+                                        readOnly
                                         value={paramValue || ""}
-                                        onChange={(e) =>
-                                          handleUpdateDynamicParam(item.id, paramKey, e.target.value)
-                                        }
                                         placeholder={`Masukkan ${paramKey}...`}
-                                        className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-200 bg-white placeholder:text-slate-400 focus:outline-none focus:border-blue-500 font-medium text-slate-800 shadow-2xs resize-y"
+                                        className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-200 bg-slate-100/80 text-slate-600 cursor-not-allowed placeholder:text-slate-400 focus:outline-none font-medium shadow-2xs resize-y"
                                       />
                                     ) : (
                                       <input
                                         type="text"
+                                        readOnly
                                         value={paramValue || ""}
-                                        onChange={(e) =>
-                                          handleUpdateDynamicParam(item.id, paramKey, e.target.value)
-                                        }
                                         placeholder={`Masukkan ${paramKey}...`}
-                                        className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-200 bg-white placeholder:text-slate-400 focus:outline-none focus:border-blue-500 font-medium text-slate-800 shadow-2xs"
+                                        className="w-full px-2.5 py-1.5 text-xs rounded-xl border border-slate-200 bg-slate-100/80 text-slate-600 cursor-not-allowed placeholder:text-slate-400 focus:outline-none font-medium shadow-2xs"
                                       />
                                     )}
                                   </div>
@@ -1987,12 +2032,10 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
                                   </div>
                                   <input
                                     type="text"
+                                    readOnly
                                     value={paramValue || ""}
-                                    onChange={(e) =>
-                                      handleUpdateDynamicParam(item.id, paramKey, e.target.value)
-                                    }
                                     placeholder={`Masukkan ${paramKey}...`}
-                                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white placeholder:text-slate-400 focus:outline-none focus:border-blue-500 font-medium text-slate-800"
+                                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-100/80 text-slate-600 cursor-not-allowed placeholder:text-slate-400 focus:outline-none font-medium"
                                   />
                                 </div>
                               );
@@ -2017,7 +2060,7 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
               {/* Upload File Button & Info Berkas yang sudah ada */}
               <div>
                 <div className="flex flex-wrap items-center gap-3">
-                  <label className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border bg-white text-slate-700 text-xs font-bold transition shadow-2xs ${(extractingDocId === item.id || item.verification_status === "approved") ? "opacity-50 cursor-not-allowed pointer-events-none" : "hover:bg-slate-50 cursor-pointer"} ${formErrors.supporting_doc_items?.[item.id]?.file
+                  <label className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border bg-white text-slate-700 text-xs font-bold transition shadow-2xs ${(extractingDocId === item.id || isDocApproved) ? "opacity-50 cursor-not-allowed pointer-events-none" : "hover:bg-slate-50 cursor-pointer"} ${formErrors.supporting_doc_items?.[item.id]?.file
                     ? "border-red-400 bg-red-50/30 text-red-700"
                     : "border-slate-200"
                     }`}>
@@ -2025,7 +2068,7 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
                     <span>{item.existing_file_name ? "Ganti File Berkas" : "Upload File *"}</span>
                     <input
                       type="file"
-                      disabled={extractingDocId === item.id || item.verification_status === "approved"}
+                      disabled={extractingDocId === item.id || isDocApproved}
                       accept=".pdf,.docx,.doc,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword"
                       className="hidden"
                       onChange={(e) => {
@@ -2035,20 +2078,6 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
                       }}
                     />
                   </label>
-
-                  {/* Tombol Hapus Upload VeriText (Mengosongkan Berkas & Reset Field Metadata yang Terisi) */}
-                  {(item.file || item.existing_file_name || item.nomor_dokumen || (item.params && Object.keys(item.params).length > 0)) && item.verification_status !== "approved" && (
-                    <button
-                      type="button"
-                      onClick={() => handleClearVeriTextUpload(item.id)}
-                      disabled={extractingDocId === item.id}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold transition shadow-2xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-rose-50"
-                      title="Hapus berkas dan bersihkan seluruh metadata dokumen ini"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                      <span>Hapus</span>
-                    </button>
-                  )}
 
                   {item.file ? (
                     <div className="flex items-center gap-2 text-xs text-blue-700 bg-blue-50 px-3 py-1.5 rounded-lg border border-blue-200/70">
@@ -2265,6 +2294,45 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
         onConfirm={() => setValidationAlert((prev) => ({ ...prev, isOpen: false }))}
         onCancel={() => setValidationAlert((prev) => ({ ...prev, isOpen: false }))}
       />
+      {deleteConfirmDoc && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4"
+          onClick={() => setDeleteConfirmDoc(null)}
+        >
+          <div
+            className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md p-6 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 className="text-sm font-black text-slate-900">
+              {deleteConfirmDoc.isDb ? "Hapus Data dari Database?" : "Hapus Komponen Dokumen?"}
+            </h3>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              {deleteConfirmDoc.isDb
+                ? `Dokumen "${deleteConfirmDoc.title}" sudah tersimpan di database. Jika dihapus, data dokumen ini akan dihapus dari database saat disimpan.`
+                : `Komponen dokumen "${deleteConfirmDoc.title}" belum tersimpan di database dan hanya akan dihapus dari form ini.`}
+            </p>
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setDeleteConfirmDoc(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  requestRemoveSupportingDoc(deleteConfirmDoc.item);
+                  setDeleteConfirmDoc(null);
+                }}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition cursor-pointer"
+              >
+                {deleteConfirmDoc.isDb ? "Hapus Data" : "Hapus Komponen"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

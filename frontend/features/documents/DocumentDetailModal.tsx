@@ -3,6 +3,7 @@ import { getOfficialDocHtml, downloadOfficialDocPdf } from "@/lib/officialDocPdf
 import {
   X,
   FileText,
+  AlertCircle,
   FileDown,
   CheckCircle2,
   Circle,
@@ -690,23 +691,9 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
                                       </span>
                                     ) : (
                                       <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-slate-100 text-slate-600 border border-slate-200 shrink-0">
-                                        Review
+                                        Draft
                                       </span>
                                     )}
-                                  </div>
-                                  {file.verification_status === "rejected" && file.verification_note && (
-                                    <p className="text-[10px] text-rose-600 font-medium mt-1 break-words">
-                                      Catatan: {file.verification_note}
-                                    </p>
-                                  )}
-
-                                  <div className="flex items-center gap-1.5 mt-1">
-                                    <span className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-emerald-500 text-white shrink-0">
-                                      <Check className="h-2.5 w-2.5 stroke-[3]" />
-                                    </span>
-                                    <span className="text-[11px] font-semibold text-emerald-600">
-                                      {metaSummary.totalFields} data terdeteksi otomatis
-                                    </span>
                                   </div>
                                 </div>
                               </div>
@@ -830,25 +817,11 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
                                         }
                                         return (
                                           <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-slate-100 text-slate-600 border border-slate-200 shrink-0">
-                                            Review
+                                            Draft
                                           </span>
                                         );
                                       })()}
                                     </div>
-                                    <div className="flex items-center gap-1.5 mt-1">
-                                      <span className="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-emerald-500 text-white shrink-0">
-                                        <Check className="h-2.5 w-2.5 stroke-[3]" />
-                                      </span>
-                                      <span className="text-[11px] font-semibold text-emerald-700">
-                                        Dokumen resmi tersedia
-                                      </span>
-                                    </div>
-                                    {(document as any).official_docs_verification?.[official.type]?.status === "rejected" &&
-                                      (document as any).official_docs_verification?.[official.type]?.note && (
-                                        <p className="text-[10px] text-rose-600 font-medium mt-1 break-words">
-                                          Catatan: {(document as any).official_docs_verification[official.type].note}
-                                        </p>
-                                      )}
                                   </div>
                                 </div>
                               </div>
@@ -857,9 +830,6 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
                       </div>
                     </div>
 
-                    {/* ======================================================== */}
-                    {/* PANEL KANAN (9 Cols): Preview & Data Teridentifikasi     */}
-                    {/* ======================================================== */}
                     <div className="xl:col-span-9 flex flex-col bg-white h-full">
                       {activeAttachment && activeGroupedMeta && (
                         <>
@@ -948,7 +918,19 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
 
                           {/* Body Konten Panel Kanan */}
                           {selectedOfficialType !== null ? (
-                            <div className="p-5 flex-1">
+                            <div className="p-5 flex-1 flex flex-col gap-4">
+                              {(document as any).official_docs_verification?.[selectedOfficialType]?.status === "rejected" &&
+                                (document as any).official_docs_verification?.[selectedOfficialType]?.note && (
+                                  <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2.5">
+                                    <AlertCircle className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
+                                    <div>
+                                      <p className="font-bold text-rose-800">Catatan Penolakan:</p>
+                                      <p className="mt-0.5 font-medium">
+                                        {(document as any).official_docs_verification[selectedOfficialType].note}
+                                      </p>
+                                    </div>
+                                  </div>
+                                )}
                               <div className="rounded-xl bg-slate-800 border border-slate-700 overflow-hidden shadow-inner flex flex-col h-[600px]">
                                 <div className="px-3.5 py-2.5 bg-slate-900 text-slate-200 text-[11px] flex items-center justify-between border-b border-slate-700/80 shrink-0">
                                   <span className="font-semibold truncate max-w-[240px]">
@@ -980,6 +962,15 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
                             </div>
                           ) : activeDocTab === "preview" ? (
                             <div className="p-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch flex-1">
+                              {activeAttachment?.verification_status === "rejected" && activeAttachment?.verification_note && (
+                                <div className="lg:col-span-12 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2.5">
+                                  <AlertCircle className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
+                                  <div>
+                                    <p className="font-bold text-rose-800">Catatan Penolakan:</p>
+                                    <p className="mt-0.5 font-medium">{activeAttachment.verification_note}</p>
+                                  </div>
+                                </div>
+                              )}
                               
                               {/* KIRI DALAM (6 Cols): Visual Preview Dokumen (Paper Style / PDF Viewer) */}
                               <div className="lg:col-span-6 rounded-xl bg-slate-800 border border-slate-700 overflow-hidden shadow-inner flex flex-col h-[600px]">

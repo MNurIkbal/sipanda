@@ -19,7 +19,7 @@ export const ToastContainer: React.FC<ToastContainerProps> = ({ toasts, onClose 
   if (toasts.length === 0) return null;
 
   return (
-    <div className="fixed top-20 right-5 z-50 flex flex-col gap-2.5 max-w-sm w-full pointer-events-none">
+    <div className="fixed top-20 right-5 z-[9999] flex flex-col gap-2.5 max-w-sm w-full pointer-events-none">
       {toasts.map((toast) => {
         let borderClass = "border-emerald-500/30 bg-emerald-950/90 text-emerald-200";
         let icon = <CheckCircle2 className="h-5 w-5 text-emerald-400 shrink-0" />;

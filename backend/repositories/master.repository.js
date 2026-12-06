@@ -248,32 +248,8 @@ class MasterRepository {
 
   // ===================== MASTER JENIS TAGIHAN =====================
   async findAllJenisTagihan({ search, kategori, status } = {}) {
-    let query = 'SELECT * FROM master_jenis_tagihan WHERE 1=1';
-    const params = [];
-
-    if (search) {
-      params.push(`%${search.toLowerCase().trim()}%`);
-      query += ` AND (LOWER(nama) LIKE $${params.length} OR LOWER(COALESCE(keterangan, '')) LIKE $${params.length})`;
-    }
-
-    if (kategori && kategori !== 'ALL') {
-      params.push(kategori.trim());
-      query += ` AND kategori = $${params.length}`;
-    }
-
-    if (status && status !== 'ALL') {
-      if (typeof status === 'boolean') {
-        params.push(status);
-        query += ` AND is_active = $${params.length}`;
-      } else {
-        params.push(status.trim().toLowerCase());
-        query += ` AND LOWER(status) = $${params.length}`;
-      }
-    }
-
-    query += ' ORDER BY id ASC';
-    const res = await db.query(query, params);
-    return res.rows;
+    // Tabel master_jenis_tagihan telah dihapus; kembalikan array kosong agar endpoint tetap kompatibel
+    return [];
   }
 
   async findJenisTagihanById(id) {
