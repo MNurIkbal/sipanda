@@ -83,7 +83,7 @@ class UserService {
   async logoutSso(refreshToken) {
     const logoutUrl =
       process.env.SSO_LOGOUT_URL ||
-      'http:/10.52.132.139:9080/auth/realms/ASISGO/protocol/openid-connect/logout';
+      'https://demoiam.synxchro.co.id/auth/realms/ASISGO/protocol/openid-connect/logout';
     const params = new URLSearchParams();
     params.append('client_id', process.env.SSO_CLIENT_ID || 'applicationA');
     params.append('client_secret', process.env.SSO_CLIENT_SECRET || 'YTxn455r1U55HKphDZ6tO1P4yXh5gStU');
@@ -108,7 +108,8 @@ class UserService {
 
     const tokenUrl =
       process.env.SSO_TOKEN_URL ||
-      'http:/10.52.132.139:9080/auth/realms/ASISGO/protocol/openid-connect/token';
+      'https://demoiam.synxchro.co.id/auth/realms/ASISGO/protocol/openid-connect/token';
+      // 'http:/10.52.132.139:9080/auth/realms/ASISGO/protocol/openid-connect/token';
     const params = new URLSearchParams();
     params.append('grant_type', 'refresh_token');
     params.append('refresh_token', refreshToken);

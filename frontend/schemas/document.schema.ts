@@ -75,16 +75,16 @@ export interface DocumentValidationResult {
 export const documentValidationSchema = {
   // Aturan Validasi Nomor Dokumen / Surat (Wajib)
   validateNomorSurat: (nomorSurat: string): string | null => {
-    // if (!nomorSurat || !nomorSurat.trim()) {
-    //   return "Nomor Surat / Nomor Dokumen wajib diisi!";
-    // }
-    // const clean = nomorSurat.trim();
-    // if (clean.length < 3) {
-    //   return "Nomor Dokumen minimal 3 karakter!";
-    // }
-    // if (clean.length > 100) {
-    //   return "Nomor Dokumen maksimal 100 karakter!";
-    // }
+    if (!nomorSurat || !nomorSurat.trim()) {
+      return "Nomor Surat / Nomor Dokumen wajib diisi!";
+    }
+    const clean = nomorSurat.trim();
+    if (clean.length < 3) {
+      return "Nomor Dokumen minimal 3 karakter!";
+    }
+    if (clean.length > 100) {
+      return "Nomor Dokumen maksimal 100 karakter!";
+    }
     return null;
   },
 

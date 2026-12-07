@@ -21,7 +21,7 @@ class DocumentService {
   }
 
   async createDocument(data, files = []) {
-    let {
+    const {
       nomor_surat,
       nomor_agenda,
       nama_kegiatan,
@@ -42,10 +42,9 @@ class DocumentService {
       status, // 'draft' | 'menunggu_verifikasi'
     } = data;
 
-    // if (!nomor_surat) {
-    //   throw new Error('Nomor Surat / Nomor Dokumen wajib diisi!');
-    // }
-     nomor_surat = "K7383s/jsuyw"
+    if (!nomor_surat) {
+      throw new Error('Nomor Surat / Nomor Dokumen wajib diisi!');
+    }
     const existing = await documentRepository.findByNomorSurat(nomor_surat);
     if (existing) {
       throw new Error(`Nomor Surat "${nomor_surat}" sudah terdaftar di database!`);
