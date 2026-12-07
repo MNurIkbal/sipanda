@@ -23,7 +23,7 @@ class UserService {
       body: params.toString(),
       signal: AbortSignal.timeout(15000),
     });
-console.log(ssoRes);
+    console.log(ssoRes);
 
     
     if (!ssoRes.ok) {
