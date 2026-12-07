@@ -78,13 +78,13 @@ export const documentValidationSchema = {
     // if (!nomorSurat || !nomorSurat.trim()) {
     //   return "Nomor Surat / Nomor Dokumen wajib diisi!";
     // }
-    const clean = nomorSurat.trim();
-    if (clean.length < 3) {
-      return "Nomor Dokumen minimal 3 karakter!";
-    }
-    if (clean.length > 100) {
-      return "Nomor Dokumen maksimal 100 karakter!";
-    }
+    // const clean = nomorSurat.trim();
+    // if (clean.length < 3) {
+    //   return "Nomor Dokumen minimal 3 karakter!";
+    // }
+    // if (clean.length > 100) {
+    //   return "Nomor Dokumen maksimal 100 karakter!";
+    // }
     return null;
   },
 
