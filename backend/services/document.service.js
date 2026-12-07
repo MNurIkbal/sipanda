@@ -42,9 +42,9 @@ class DocumentService {
       status, // 'draft' | 'menunggu_verifikasi'
     } = data;
 
-    if (!nomor_surat) {
-      throw new Error('Nomor Surat / Nomor Dokumen wajib diisi!');
-    }
+    // if (!nomor_surat) {
+    //   throw new Error('Nomor Surat / Nomor Dokumen wajib diisi!');
+    // }
 
     const existing = await documentRepository.findByNomorSurat(nomor_surat);
     if (existing) {
