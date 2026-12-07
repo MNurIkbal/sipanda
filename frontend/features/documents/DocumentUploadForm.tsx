@@ -103,6 +103,7 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
   const [unitKerjaOptions, setUnitKerjaOptions] = useState<string[]>(defaultUnitKerjaOptions);
 
   // State Master Data Jenis Dokumen, Kategori, & Jenis Pembayaran
+  const [rawJenisDokumenList, setRawJenisDokumenList] = useState<any[]>([]);
   const [rawKategoriList, setRawKategoriList] = useState<any[]>([]);
   const [rawJenisPembayaranList, setRawJenisPembayaranList] = useState<any[]>([]);
   const [jenisTagihan, setJenisTagihan] = useState<string>(
@@ -163,6 +164,7 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
     sipanduApi.getMasterJenisDokumen().then((res) => {
       if (res.success && res.data && res.data.length > 0) {
         const activeDocs = res.data.filter((item: any) => item.is_active !== false);
+        setRawJenisDokumenList(activeDocs);
         setJenisDokumenOptions(activeDocs.map((item: any) => item.nama));
       }
     }).catch(() => { });
@@ -831,7 +833,8 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
           "";
 
         // Auto-fill field utama & params dinamis pada baris dokumen pendukung saat ini
-        if (meta.jenis_dokumen) {
+        const existingDoc = supportingDocs.find((d) => d.id === docId);
+        if (meta.jenis_dokumen && existingDoc?.verification_status !== "rejected" && !existingDoc?.jenis_dokumen) {
           handleUpdateDocField(docId, "jenis_dokumen", meta.jenis_dokumen);
         }
         setSupportingDocs((prev) =>
@@ -1014,6 +1017,9 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
       }
     }
     formData.append("nomor_surat", nomorSurat.trim());
+    const matchedJenisDok = rawJenisDokumenList.find(
+      (j: any) => String(j.nama || "").trim().toLowerCase() === jenisDokumen.trim().toLowerCase()
+    );
     const matchedKategori = rawKategoriList.find(
       (k: any) => String(k.nama || "").trim().toLowerCase() === (kategoriPengadaan || "").trim().toLowerCase()
     );
@@ -1022,7 +1028,7 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
     );
 
     formData.append("jenis_dokumen", jenisDokumen.trim());
-    if (matchedKategori?.jenis_dokumen_id) formData.append("jenis_dokumen_id", String(matchedKategori.jenis_dokumen_id));
+    if (matchedJenisDok?.id) formData.append("jenis_dokumen_id", String(matchedJenisDok.id));
     formData.append("jenis_tagihan", jenisTagihan.trim());
     if (matchedTagihan?.id) formData.append("jenis_tagihan_id", String(matchedTagihan.id));
     formData.append("kategori_pengadaan", (kategoriPengadaan || "Pengadaan Barang / Jasa").trim());
@@ -1180,7 +1186,9 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
             onSearch={(q) => {
               sipanduApi.getMasterJenisDokumen({ search: q }).then((res) => {
                 if (res.success && res.data) {
-                  setJenisDokumenOptions(res.data.filter((i: any) => i.is_active !== false).map((i: any) => i.nama));
+                  const active = res.data.filter((i: any) => i.is_active !== false);
+                  setRawJenisDokumenList(active);
+                  setJenisDokumenOptions(active.map((i: any) => i.nama));
                 }
               }).catch(() => { });
             }}
@@ -1615,6 +1623,7 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
                 {!isDocApproved && (
                   <button
                     type="button"
+                    disabled={extractingDocId === item.id}
                     onClick={() =>
                       setDeleteConfirmDoc({
                         item,
@@ -1629,7 +1638,7 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
                           `Dokumen ${index + 1}`,
                       })
                     }
-                    className="text-slate-400 hover:text-rose-600 transition p-1 cursor-pointer"
+                    className="text-slate-400 hover:text-rose-600 transition p-1 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
                     title={
                       item.existing_file_name || item.existing_file_path
                         ? "Hapus data dokumen dari database"
@@ -1651,7 +1660,7 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
                 <SelectSearch
                   label="Judul Dokumen"
                   required
-                  disabled={isDocApproved || isDocRejected}
+                  disabled={isDocApproved || isDocRejected || extractingDocId === item.id}
                   placeholder="Pilih judul dokumen sesuai Master Data..."
                   searchPlaceholder="Cari judul dokumen..."
                   value={
@@ -1673,7 +1682,14 @@ export const DocumentUploadForm: React.FC<DocumentUploadFormProps> = ({
                     }
                   }}
                   onSearch={fetchMasterDokumenOptions}
-                  options={masterDokumenOptions}
+                  options={masterDokumenOptions.filter((opt) => {
+                    const usedByOther = supportingDocs.some((d) => {
+                      if (d.id === item.id || !d.jenis_dokumen) return false;
+                      const val = String(d.jenis_dokumen).trim().toLowerCase();
+                      return opt.value.toLowerCase() === val || opt.label.trim().toLowerCase() === val;
+                    });
+                    return !usedByOther;
+                  })}
                   error={formErrors.supporting_doc_items?.[item.id]?.jenis_dokumen}
                   emptyMessage="Master dokumen tidak ditemukan"
                 />

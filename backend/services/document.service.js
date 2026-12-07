@@ -218,8 +218,8 @@ class DocumentService {
       }
 
       const isAllMasterComplete = masterRows.length > 0 && approvedMasterSet.size >= masterRows.length;
-      const targetStatus = isAllMasterComplete ? 'disetujui' : 'diproses';
-      const targetLegend = isAllMasterComplete ? 'Disetujui' : 'Diproses';
+      const targetStatus = isAllMasterComplete ? 'done' : 'disetujui';
+      const targetLegend = isAllMasterComplete ? 'Done' : 'Disetujui';
 
       const updated = await documentRepository.update(id, {
         status: targetStatus,
@@ -237,7 +237,7 @@ class DocumentService {
         user_name: verifier_name || 'Biro 01 Keuangan',
         user_role: verifier_role || 'biro_01',
         action: 'VERIFY_APPROVE',
-        description: `Menyetujui dokumen ${doc.nomor_surat}. Status: ${targetLegend} (${approvedMasterSet.size}/${masterNames.length} dokumen master). Catatan: ${pesan || 'Lengkap & Valid'}`,
+        description: `Menyetujui dokumen ${doc.nomor_surat}. Status: ${targetLegend} (${approvedMasterSet.size}/${masterRows.length} dokumen master). Catatan: ${pesan || 'Lengkap & Valid'}`,
         previous_status: prevStatus,
         new_status: targetStatus,
       });
@@ -474,7 +474,12 @@ class DocumentService {
       targetStatus = 'selesai';
       targetLegend = 'Selesai';
       targetColor = 'emerald';
-    } else if (doc.status === 'dikembalikan' || doc.status === 'ditolak') {
+    } else if (
+      doc.status === 'dikembalikan' ||
+      doc.status === 'ditolak' ||
+      doc.status === 'disetujui' ||
+      doc.status === 'lengkap_valid'
+    ) {
       targetStatus = 'menunggu_verifikasi_ulang';
       targetLegend = 'Pengajuan Ulang';
       targetColor = 'orange';
@@ -491,7 +496,14 @@ class DocumentService {
       nomor_surat: doc.nomor_surat,
       user_name: user_name || 'Petugas PPK',
       user_role: user_role || 'ppk',
-      action: isPpdSubmit ? 'SUBMIT_PPD_SELESAI' : (doc.status === 'dikembalikan' || doc.status === 'ditolak' ? 'RESUBMIT_DOKUMEN' : 'SUBMIT_DOKUMEN'),
+      action: isPpdSubmit
+        ? 'SUBMIT_PPD_SELESAI'
+        : doc.status === 'dikembalikan' ||
+          doc.status === 'ditolak' ||
+          doc.status === 'disetujui' ||
+          doc.status === 'lengkap_valid'
+        ? 'RESUBMIT_DOKUMEN'
+        : 'SUBMIT_DOKUMEN',
       description: isPpdSubmit
         ? `PPK mengirim berkas PPD dokumen ${doc.nomor_surat} ke Biro 01 (Status: Selesai)`
         : (doc.status === 'dikembalikan' || doc.status === 'ditolak'
@@ -751,8 +763,10 @@ class DocumentService {
       throw new Error(`Dokumen ${doc.nomor_surat} berstatus "${doc.legend_status || doc.status}" dan tidak dapat dihapus.`);
     }
 
+    const deleted = await documentRepository.delete(id);
+
     await auditService.log({
-      document_id: doc.id,
+      document_id: null,
       nomor_surat: doc.nomor_surat,
       user_name: user_name || 'Admin',
       user_role: user_role || 'admin',
@@ -762,7 +776,6 @@ class DocumentService {
       new_status: 'DIHAPUS',
     });
 
-    const deleted = await documentRepository.delete(id);
     return deleted;
   }
 

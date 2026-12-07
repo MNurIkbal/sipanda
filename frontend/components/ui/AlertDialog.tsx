@@ -22,7 +22,7 @@ export const AlertDialog: React.FC<AlertDialogProps> = ({
   cancelText = "Batal",
   variant = "danger",
   loading = false,
-  showCancel = false,
+  showCancel = true,
   onConfirm,
   onCancel,
 }) => {

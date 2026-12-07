@@ -69,12 +69,12 @@ type ItemStatusKey = "draft" | "submit" | "ditolak" | "ajuan_ulang" | "disetujui
 
 const STATUS_BADGE_MAP: Record<ItemStatusKey, { label: string; cls: string; dot: string }> = {
   draft: {
-    label: "Draft",
+    label: "Belum Diupload",
     cls: "bg-slate-100 text-slate-600 border-slate-200",
     dot: "bg-slate-400",
   },
   submit: {
-    label: "Submit Dokumen",
+    label: "Draft",
     cls: "bg-blue-50 text-blue-700 border-blue-200",
     dot: "bg-blue-500",
   },
@@ -571,7 +571,7 @@ export const MonitoringProcessView: React.FC<MonitoringProcessViewProps> = ({
                     )}
                     {stats.submit > 0 && (
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200">
-                        {stats.submit} Submit
+                        {stats.submit} Draft
                       </span>
                     )}
                     {stats.ditolak > 0 && (
@@ -586,7 +586,7 @@ export const MonitoringProcessView: React.FC<MonitoringProcessViewProps> = ({
                     )}
                     {stats.draft > 0 && (
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200">
-                        {stats.draft} Draft
+                        {stats.draft} Belum Diupload
                       </span>
                     )}
                   </div>
@@ -655,13 +655,13 @@ export const MonitoringProcessView: React.FC<MonitoringProcessViewProps> = ({
                 <span className="h-2 w-2 rounded-full bg-amber-500" /> Pengajuan Ulang
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-blue-500" /> Submit Dokumen
+                <span className="h-2 w-2 rounded-full bg-blue-500" /> Draft
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2 w-2 rounded-full bg-rose-500" /> Ditolak
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2 w-2 rounded-full bg-slate-300" /> Draft
+                <span className="h-2 w-2 rounded-full bg-slate-300" /> Belum Diupload
               </span>
             </div>
           </div>
@@ -751,7 +751,7 @@ export const MonitoringProcessView: React.FC<MonitoringProcessViewProps> = ({
                       {
                         key: "draft" as ItemStatusKey,
                         num: "01",
-                        title: "Draft",
+                        title: "Belum Diupload",
                         sub: "Belum dikirim",
                         count: selectedStats.draft,
                         dot: "bg-slate-400",
@@ -762,7 +762,7 @@ export const MonitoringProcessView: React.FC<MonitoringProcessViewProps> = ({
                       {
                         key: "submit" as ItemStatusKey,
                         num: "02",
-                        title: "Submit",
+                        title: "Draft",
                         sub: "Review Biro 01",
                         count: selectedStats.submit,
                         dot: "bg-blue-500",
@@ -1089,38 +1089,88 @@ export const MonitoringProcessView: React.FC<MonitoringProcessViewProps> = ({
                       <h3 className="text-xs font-black text-slate-800 mb-4">Timeline Proses</h3>
                       <div className="relative pl-6 space-y-5 before:content-[''] before:absolute before:left-[9px] before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
                         {(() => {
+                          const docLogs = (auditLogs || []).filter(
+                            (l: AuditTrail) =>
+                              l.document_id === selectedDoc.id ||
+                              (selectedDoc.nomor_surat && l.nomor_surat === selectedDoc.nomor_surat)
+                          );
+                          const findLogIn = (list: AuditTrail[], pred: (l: AuditTrail) => boolean) =>
+                            [...list].reverse().find(pred);
+
+                          const latestSubmitLog = findLogIn(docLogs, (l) =>
+                            String(l.action || "").toUpperCase().includes("SUBMIT")
+                          );
+                          const cycleLogs = latestSubmitLog
+                            ? docLogs.filter(
+                                (l) => new Date(l.created_at).getTime() >= new Date(latestSubmitLog.created_at).getTime()
+                              )
+                            : docLogs;
+
+                          const chronoLogs = [...cycleLogs].sort(
+                            (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+                          );
+
                           const s = String(selectedDoc.status || "").toLowerCase();
                           const isRejected = s === "ditolak" || s === "dikembalikan";
                           const isApproved = s === "disetujui" || s === "selesai" || s === "done";
                           const activeIdx = getActiveStepIndex(selectedDoc.status);
-                          const steps = [
+
+                          const steps: any[] = [
                             { label: "Draft Dokumen", done: true, date: formatDateTimeID(selectedDoc.created_at) },
                             {
                               label: "Submit Dokumen",
-                              done: activeIdx >= 1,
-                              date: activeIdx >= 1 ? formatDateTimeID(selectedDoc.updated_at || selectedDoc.created_at) : "Menunggu proses",
-                            },
-                            {
-                              label: "Review",
-                              done: activeIdx >= 2,
-                              date: activeIdx >= 2 ? formatDateTimeID(selectedDoc.updated_at || selectedDoc.created_at) : "Menunggu proses",
-                              oleh: (selectedDoc as any).verifikator_name || (selectedDoc as any).verified_by_name,
-                            },
-                            ...(isRejected
-                              ? [
-                                  {
-                                    label: "Ditolak (Perlu Revisi)",
-                                    rejected: true,
-                                    date: formatDateTimeID(selectedDoc.updated_at || selectedDoc.created_at),
-                                  },
-                                ]
-                              : []),
-                            {
-                              label: "Disetujui",
-                              done: isApproved,
-                              date: isApproved ? formatDateTimeID(selectedDoc.tanggal_verifikasi || selectedDoc.updated_at) : "",
+                              done: activeIdx >= 1 || Boolean(latestSubmitLog),
+                              date: latestSubmitLog
+                                ? formatDateTimeID(latestSubmitLog.created_at)
+                                : activeIdx >= 1
+                                ? formatDateTimeID(selectedDoc.updated_at || selectedDoc.created_at)
+                                : "Menunggu proses",
                             },
                           ];
+
+                          let resubmitCount = 0;
+                          chronoLogs.forEach((log) => {
+                            const act = String(log.action || "").toUpperCase();
+                            if (act === "REVIEW_DOCUMENT") {
+                              steps.push({
+                                label: resubmitCount > 0 ? `Review Pengajuan Ulang #${resubmitCount}` : "Review",
+                                done: true,
+                                date: formatDateTimeID(log.created_at),
+                                oleh: log.user_name || (selectedDoc as any).verifikator_name,
+                              });
+                            } else if (act.includes("REJECT")) {
+                              steps.push({
+                                label: "Ditolak (Perlu Revisi)",
+                                done: !isRejected,
+                                rejected: isRejected,
+                                date: formatDateTimeID(log.created_at),
+                                oleh: log.user_name || (selectedDoc as any).verified_by_name,
+                              });
+                            } else if (act.includes("RESUBMIT") || String(log.new_status || "").toLowerCase() === "menunggu_verifikasi_ulang") {
+                              resubmitCount++;
+                              steps.push({
+                                label: `Pengajuan Ulang PPK #${resubmitCount}`,
+                                done: true,
+                                date: formatDateTimeID(log.created_at),
+                                oleh: log.user_name || selectedDoc.ppk_name,
+                              });
+                            } else if (act.includes("APPROVE")) {
+                              steps.push({
+                                label: "Disetujui",
+                                done: true,
+                                date: formatDateTimeID(log.created_at),
+                                oleh: log.user_name || (selectedDoc as any).verified_by_name,
+                              });
+                            }
+                          });
+
+                          if (!isApproved && !chronoLogs.some((l) => String(l.action || "").toUpperCase().includes("APPROVE"))) {
+                            steps.push({
+                              label: "Disetujui",
+                              done: false,
+                              date: "",
+                            });
+                          }
 
                           return steps.map((st: any, idx: number) => (
                             <div key={idx} className="relative flex items-start gap-3">

@@ -341,8 +341,10 @@ export const DocumentList: React.FC<DocumentListProps> = ({
                   className="text-xs border border-slate-300 bg-white hover:bg-slate-50 rounded-xl px-3 py-2 font-bold text-slate-800 outline-none cursor-pointer transition shadow-2xs"
                 >
                   <option value="ALL">Semua Status</option>
+                  {currentUser?.role === "ppk" && <option value="draft">Draft</option>}
                   <option value="submit_dokumen">Submit Dokumen</option>
                   <option value="review">Review</option>
+                  {currentUser?.role === "ppk" && <option value="dikembalikan">Ditolak</option>}
                   <option value="menunggu_verifikasi_ulang">Pengajuan Ulang</option>
                   <option value="lengkap_valid">Disetujui</option>
                 </select>
@@ -591,6 +593,7 @@ export const DocumentList: React.FC<DocumentListProps> = ({
 
                               {currentUser?.role !== "biro_01" && currentUser?.role !== "delegate" &&
                                 doc.status !== ("done" as any) &&
+                                doc.status !== ("selesai" as any) &&
                                 onOpenEdit && (
                                   <button
                                     type="button"

@@ -1320,7 +1320,7 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
                   )}
                 </div>
 
-                <div className="space-y-4">
+                <div className="space-y-4 max-h-[800px] overflow-y-auto pr-1">
                   {docAuditLogs.length > 0 ? (
                     // Filter log agar tidak menampilkan aktivitas generate dokumen resmi internal (BAST/BAP/BAPP)
                     docAuditLogs

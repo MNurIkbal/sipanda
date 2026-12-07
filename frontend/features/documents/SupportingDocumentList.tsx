@@ -409,8 +409,10 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
                   className="text-xs border border-slate-300 bg-white hover:bg-slate-50 rounded-xl px-3 py-2 font-bold text-slate-800 outline-none cursor-pointer transition shadow-2xs"
                 >
                   <option value="ALL">Semua Status</option>
+                  {currentUser?.role === "ppk" && <option value="draft">Draft</option>}
                   <option value="submit_dokumen">Submit Dokumen</option>
                   <option value="review">Review</option>
+                  {currentUser?.role === "ppk" && <option value="dikembalikan">Ditolak</option>}
                   <option value="menunggu_verifikasi_ulang">Pengajuan Ulang</option>
                   <option value="lengkap_valid">Disetujui</option>
                 </select>
@@ -711,7 +713,7 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
                                         : "Generate BAST"}
                                     </span>
                                   </button>
-                                  {doc.bast_generated && canEditOfficialDocs && (
+                                  {doc.bast_generated && canEditOfficialDocs && (doc as any).official_docs_verification?.BAST?.status !== "approved" && (
                                     <button
                                       type="button"
                                       onClick={() => {
@@ -726,7 +728,7 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
                                       <span className="text-[11px]">Upload</span>
                                     </button>
                                   )}
-                                  {doc.bast_generated && canEditOfficialDocs && (
+                                  {doc.bast_generated && canEditOfficialDocs && (doc as any).official_docs_verification?.BAST?.status !== "approved" && (
                                     <button
                                       type="button"
                                       onClick={() => handleOpenGenerator(doc, "BAST")}
@@ -760,7 +762,7 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
                                         : "Generate BAP"}
                                     </span>
                                   </button>
-                                  {doc.bap_generated && canEditOfficialDocs && (
+                                  {doc.bap_generated && canEditOfficialDocs && (doc as any).official_docs_verification?.BAP?.status !== "approved" && (
                                     <button
                                       type="button"
                                       onClick={() => {
@@ -775,7 +777,7 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
                                       <span className="text-[11px]">Upload</span>
                                     </button>
                                   )}
-                                  {doc.bap_generated && canEditOfficialDocs && (
+                                  {doc.bap_generated && canEditOfficialDocs && (doc as any).official_docs_verification?.BAP?.status !== "approved" && (
                                     <button
                                       type="button"
                                       onClick={() => handleOpenGenerator(doc, "BAP")}
@@ -809,7 +811,7 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
                                         : "Generate BAPP"}
                                     </span>
                                   </button>
-                                  {doc.bapp_generated && canEditOfficialDocs && (
+                                  {doc.bapp_generated && canEditOfficialDocs && (doc as any).official_docs_verification?.BAPP?.status !== "approved" && (
                                     <button
                                       type="button"
                                       onClick={() => {
@@ -824,7 +826,7 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
                                       <span className="text-[11px]">Upload</span>
                                     </button>
                                   )}
-                                  {doc.bapp_generated && canEditOfficialDocs && (
+                                  {doc.bapp_generated && canEditOfficialDocs && (doc as any).official_docs_verification?.BAPP?.status !== "approved" && (
                                     <button
                                       type="button"
                                       onClick={() => handleOpenGenerator(doc, "BAPP")}
@@ -848,10 +850,15 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
                                   !["BAST", "BAP", "BAPP"].some(
                                     (t) => (doc as any).official_docs_verification?.[t]?.status === "rejected"
                                   ) &&
+                                  doc.status !== "menunggu_verifikasi_ulang" &&
+                                  (doc.status as string) !== "pengajuan_ulang" &&
                                   (doc.status === "draft" ||
                                     doc.status === "dikembalikan" ||
                                     doc.status === "ditolak" ||
                                     doc.status === "menunggu_verifikasi" ||
+                                    (doc.attachments || []).some(
+                                      (a: any) => !a.verification_status || a.verification_status === "pending"
+                                    ) ||
                                     !isSubmitted) &&
                                   currentUser?.role === "ppk" && (
                                     <button

@@ -224,6 +224,20 @@ class DocumentController {
         [filePath, parseInt(id, 10), upperType]
       );
 
+      const docRes = await db.query('SELECT nomor_surat, status FROM payment_documents WHERE id = $1', [parseInt(id, 10)]);
+      const docInfo = docRes.rows[0] || {};
+      const auditService = require('../services/audit.service');
+      await auditService.log({
+        document_id: parseInt(id, 10),
+        nomor_surat: docInfo.nomor_surat || `DOC-${id}`,
+        user_name: req.body?.user_name || 'PPK',
+        user_role: req.body?.user_role || 'ppk',
+        action: 'UPLOAD_OFFICIAL_DOC',
+        description: `Mengunggah berkas resmi ${upperType} bertanda tangan basah untuk dokumen ${docInfo.nomor_surat || id}`,
+        previous_status: docInfo.status || 'draft',
+        new_status: docInfo.status || 'draft',
+      });
+
       return successResponse(res, `File ${upperType} bertanda tangan basah berhasil diunggah.`, {
         doc_type: upperType,
         file_path: filePath,

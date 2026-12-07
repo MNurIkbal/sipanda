@@ -598,13 +598,9 @@ class VeriTextService {
 
       if (response.ok) {
         const json = await response.json();
-        console.log('=== FULL VERITEXT RESPONSE ===\n', JSON.stringify(json, null, 2));
         
         if (json.success && json.extraction) {
           let rawText = json.extraction.extracted_text || json.extraction.raw_markdown || '';
-          console.log(json);
-
-          // Jika API Veritext hanya mengembalikan link gambar scanned atau hanya komentar <!-- PAGE 1 --> tanpa teks OCR
           const strippedText = rawText.replace(/<!--[\s\S]*?-->/g, '').trim();
           const isScannedImageOnly = !strippedText || strippedText.length < 20 || /^!\[Extracted Image\]/i.test(strippedText);
 
