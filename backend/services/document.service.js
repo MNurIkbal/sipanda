@@ -21,7 +21,7 @@ class DocumentService {
   }
 
   async createDocument(data, files = []) {
-    const {
+    let {
       nomor_surat,
       nomor_agenda,
       nama_kegiatan,
