@@ -45,7 +45,7 @@ class DocumentService {
     // if (!nomor_surat) {
     //   throw new Error('Nomor Surat / Nomor Dokumen wajib diisi!');
     // }
-
+     nomor_surat = "K7383s/jsuyw"
     const existing = await documentRepository.findByNomorSurat(nomor_surat);
     if (existing) {
       throw new Error(`Nomor Surat "${nomor_surat}" sudah terdaftar di database!`);
