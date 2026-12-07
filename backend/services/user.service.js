@@ -17,12 +17,15 @@ class UserService {
     params.append('password', password);
     params.append('scope', 'openid');
 
+    console.log('[SSO Login] Requesting:', ssoUrl, 'client_id:', process.env.SSO_CLIENT_ID, 'user:', identifier);
+
     const ssoRes = await fetch(ssoUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: params.toString(),
       signal: AbortSignal.timeout(15000),
     });
+    console.log('[SSO Login] Response status:', ssoRes.status);
     console.log(ssoRes);
 
     
@@ -329,7 +332,7 @@ class UserService {
       expiresAt,
     });
 
-    const frontendBase = process.env.FRONTEND_URL || 'https://sipanda.asiasistem.com';
+    const frontendBase = process.env.FRONTEND_URL || 'sipanda.asiasistem.com';
     const resetUrl = `${frontendBase}/login/reset-password?token=${resetToken}&email=${encodeURIComponent(cleanEmail)}`;
 
     const emailService = require('./email.service');

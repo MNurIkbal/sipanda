@@ -17,6 +17,7 @@ const app = express();
 // Middlewares
 const allowedOrigins = [
   config.frontendUrl,
+  'http://10.52.132.10:3000',
   'http://localhost:3000',
   'https://sipanda.asiasistem.com',
   'http://127.0.0.1:3000'
