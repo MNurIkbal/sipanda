@@ -11,7 +11,7 @@ try {
 
 class VeriTextService {
   constructor() {
-    this.apiUrl = process.env.VERITEXT_API_URL || 'https://ocr-veritext.asiasistem.com/extract/direct';
+    this.apiUrl = process.env.VERITEXT_API_URL || 'http://10.52.132.124:8000/extract/direct';
     this.token = process.env.VERITEXT_BEARER_TOKEN || 'f7c8b2a19d4e3f05a8b7c6d5e4f3a2b10987654321fedcba0987654321abcdef';
   }
 
@@ -598,6 +598,7 @@ class VeriTextService {
 
       if (response.ok) {
         const json = await response.json();
+        console.log(json);
         
         if (json.success && json.extraction) {
           let rawText = json.extraction.extracted_text || json.extraction.raw_markdown || '';
