@@ -23,9 +23,12 @@ class UserService {
       body: params.toString(),
       signal: AbortSignal.timeout(15000),
     });
+console.log(ssoRes);
 
     
     if (!ssoRes.ok) {
+      const errBody = await ssoRes.text().catch(() => '');
+      console.error('SSO Error:', ssoRes.status, errBody);
       throw new Error('Username/Email atau password tidak sesuai!');
     }
 
@@ -77,7 +80,7 @@ class UserService {
   async logoutSso(refreshToken) {
     const logoutUrl =
       process.env.SSO_LOGOUT_URL ||
-      'https://demoiam.synxchro.co.id/auth/realms/ASISGO/protocol/openid-connect/logout';
+      'http:/10.52.132.139:9080/auth/realms/ASISGO/protocol/openid-connect/logout';
     const params = new URLSearchParams();
     params.append('client_id', process.env.SSO_CLIENT_ID || 'applicationA');
     params.append('client_secret', process.env.SSO_CLIENT_SECRET || 'YTxn455r1U55HKphDZ6tO1P4yXh5gStU');
@@ -102,7 +105,7 @@ class UserService {
 
     const tokenUrl =
       process.env.SSO_TOKEN_URL ||
-      'https://demoiam.synxchro.co.id/auth/realms/ASISGO/protocol/openid-connect/token';
+      'http:/10.52.132.139:9080/auth/realms/ASISGO/protocol/openid-connect/token';
     const params = new URLSearchParams();
     params.append('grant_type', 'refresh_token');
     params.append('refresh_token', refreshToken);
@@ -117,6 +120,8 @@ class UserService {
     });
 
     const ssoData = await response.json().catch(() => ({}));
+    console.log(ssoData);
+    
     if (!response.ok || !ssoData.access_token) {
       throw Object.assign(
         new Error(ssoData.error_description || 'Sesi SSO telah berakhir. Silakan login kembali.'),
