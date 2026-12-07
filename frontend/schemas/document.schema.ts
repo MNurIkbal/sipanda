@@ -75,9 +75,9 @@ export interface DocumentValidationResult {
 export const documentValidationSchema = {
   // Aturan Validasi Nomor Dokumen / Surat (Wajib)
   validateNomorSurat: (nomorSurat: string): string | null => {
-    if (!nomorSurat || !nomorSurat.trim()) {
-      return "Nomor Surat / Nomor Dokumen wajib diisi!";
-    }
+    // if (!nomorSurat || !nomorSurat.trim()) {
+    //   return "Nomor Surat / Nomor Dokumen wajib diisi!";
+    // }
     const clean = nomorSurat.trim();
     if (clean.length < 3) {
       return "Nomor Dokumen minimal 3 karakter!";
