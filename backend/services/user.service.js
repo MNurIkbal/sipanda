@@ -17,7 +17,7 @@ class UserService {
     params.append('password', password);
     params.append('scope', 'openid');
 
-    console.log('[SSO Login] Requesting:', ssoUrl, 'client_id:', process.env.SSO_CLIENT_ID, 'user:', identifier);
+    console.log('[SSO Login] Requesting:', ssoUrl, 'client_id:', process.env.SSO_CLIENT_ID, 'user:', params.get('username'));
 
     const ssoRes = await fetch(ssoUrl, {
       method: 'POST',
