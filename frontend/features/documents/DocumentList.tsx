@@ -594,6 +594,10 @@ export const DocumentList: React.FC<DocumentListProps> = ({
                               {currentUser?.role !== "biro_01" && currentUser?.role !== "delegate" &&
                                 doc.status !== ("done" as any) &&
                                 doc.status !== ("selesai" as any) &&
+                                doc.status !== "menunggu_verifikasi" &&
+                                (doc.status as string) !== "submit_dokumen" &&
+                                doc.status !== "menunggu_verifikasi_ulang" &&
+                                (doc.status as string) !== "pengajuan_ulang" &&
                                 onOpenEdit && (
                                   <button
                                     type="button"

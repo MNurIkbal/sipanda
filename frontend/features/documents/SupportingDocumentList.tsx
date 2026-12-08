@@ -535,7 +535,14 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
                   const allThreeGenerated = Boolean(doc.bast_generated && doc.bap_generated && doc.bapp_generated);
                   const isSubmitted = doc.status !== "draft";
                   // Tombol edit berkas resmi boleh muncul jika statusnya draft atau ditolak/dikembalikan agar PPK bisa merevisi dan generate ulang
-                  const canEditOfficialDocs = currentUser?.role !== "biro_01" && currentUser?.role !== "delegate" && doc.status !== ("done" as any);
+                  const canEditOfficialDocs =
+                    currentUser?.role !== "biro_01" &&
+                    currentUser?.role !== "delegate" &&
+                    doc.status !== ("done" as any) &&
+                    doc.status !== "menunggu_verifikasi" &&
+                    (doc.status as string) !== "submit_dokumen" &&
+                    doc.status !== "menunggu_verifikasi_ulang" &&
+                    (doc.status as string) !== "pengajuan_ulang";
 
                   return (
                     <tr key={doc.id} className="hover:bg-blue-50/50 group transition duration-150">
@@ -852,10 +859,11 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
                                   ) &&
                                   doc.status !== "menunggu_verifikasi_ulang" &&
                                   (doc.status as string) !== "pengajuan_ulang" &&
+                                  doc.status !== "menunggu_verifikasi" &&
+                                  (doc.status as string) !== "submit_dokumen" &&
                                   (doc.status === "draft" ||
                                     doc.status === "dikembalikan" ||
                                     doc.status === "ditolak" ||
-                                    doc.status === "menunggu_verifikasi" ||
                                     (doc.attachments || []).some(
                                       (a: any) => !a.verification_status || a.verification_status === "pending"
                                     ) ||
