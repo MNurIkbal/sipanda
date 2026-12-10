@@ -18,6 +18,8 @@ import {
   AlertCircle,
   FileText,
   Menu,
+  Sun,
+  Moon,
 } from "lucide-react";
 import { User as UserType } from "@/types/sipandu.types";
 import { sipanduApi } from "@/services/api.service";
@@ -51,6 +53,8 @@ export const Header: React.FC<HeaderProps> = ({
     openVerifyModal,
     openRevisiModal,
     openDetailModal,
+    theme,
+    toggleTheme,
   } = useSipandu();
 
   const [showProfileMenu, setShowProfileMenu] = useState(false);
@@ -182,15 +186,30 @@ export const Header: React.FC<HeaderProps> = ({
 
             <div className="hidden md:block">
               <h2 className="text-sm font-extrabold text-slate-800 tracking-tight flex items-center gap-2">
-                <span>Platoform Monitoring, Pengendalian, Kepatuhan dan Tata Kelola Pembayaran</span>
+                <span>Sarana Pendukung Operasional Monitoring, Pengendalian, Kepatuhan & Tata Kelola Pembayaran</span>
               </h2>
             </div>
           </div>
 
           <div className="flex items-center gap-2.5">
-            
+            {/* Theme Toggle (Dark / Light Mode) */}
+            <button
+              type="button"
+              onClick={toggleTheme}
+              title={theme === "dark" ? "Ubah ke Light Mode" : "Ubah ke Dark Mode"}
+              aria-label="Toggle Dark/Light Mode"
+              className="flex items-center justify-center h-10 w-10 rounded-2xl border border-slate-200/90 bg-white text-slate-600 hover:bg-slate-50 hover:text-blue-600 transition shadow-2xs cursor-pointer"
+            >
+              {theme === "dark" ? (
+                <Sun className="h-4 w-4 text-amber-500" />
+              ) : (
+                <Moon className="h-4 w-4 text-slate-600" />
+              )}
+            </button>
+
             {/* Notification Bell Dropdown Trigger */}
             <div className="relative">
+
               <button
                 type="button"
                 onClick={() => {

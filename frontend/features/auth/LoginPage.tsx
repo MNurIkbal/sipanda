@@ -396,7 +396,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
               </p>
             </div>
 
-            {/* Bottom Slider Controls & Indicators */}
             <div className="pt-4 border-t border-white/20 flex items-center justify-between">
               {/* Dot Indicators */}
               <div className="flex items-center gap-2">
@@ -414,7 +413,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
                 ))}
               </div>
 
-              {/* Prev / Next Navigation Arrows */}
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -457,7 +455,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
                   SIPANDA
                 </h1>
                 <p className="text-xs text-slate-500 font-medium mt-1 leading-snug">
-                  Platoform Monitoring, Pengendalian, Kepatuhan dan Tata Kelola Pembayaran
+                  Sarana Pendukung Operasional Monitoring, Pengendalian, Kepatuhan & Tata Kelola Pembayaran
                 </p>
               </div>
             </div>
@@ -554,8 +552,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
                   </p>
                 )}
               </div>
-
-              {/* Verifikasi CAPTCHA */}
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1.5">
                   Verifikasi Keamanan (CAPTCHA)

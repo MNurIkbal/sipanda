@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "SIPANDA - Platoform Monitoring, Pengendalian, Kepatuhan dan Tata Kelola Pembayaran",
-  description: "Platoform Monitoring, Pengendalian, Kepatuhan dan Tata Kelola Pembayaran",
+  title: "SIPANDA - Sarana Pendukung Operasional Monitoring, Pengendalian, Kepatuhan & Tata Kelola Pembayaran",
+  description: "Sarana Pendukung Operasional Monitoring, Pengendalian, Kepatuhan & Tata Kelola Pembayaran",
 };
 
 import { SipanduProvider } from "@/context/SipanduContext";

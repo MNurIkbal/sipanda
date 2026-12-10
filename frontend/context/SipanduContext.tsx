@@ -26,6 +26,8 @@ interface SipanduContextType {
   // Actions
   login: (user: User, token: string, refreshToken?: string) => void;
   logout: () => void;
+  theme: "light" | "dark";
+  toggleTheme: () => void;
   switchUser: (userId: string) => void;
   fetchAllData: () => Promise<void>;
   addToast: (type: ToastType, title: string, message: string) => void;
@@ -57,6 +59,24 @@ export const SipanduProvider: React.FC<{ children: ReactNode }> = ({ children })
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [authToken, setAuthToken] = useState<string | null>(null);
   const [isInitializing, setIsInitializing] = useState(true);
+  const [theme, setTheme] = useState<"light" | "dark">("light");
+
+  useEffect(() => {
+    const savedTheme = localStorage.getItem("sipandu_theme");
+    if (savedTheme === "dark" || savedTheme === "light") {
+      setTheme(savedTheme);
+      document.documentElement.classList.toggle("dark", savedTheme === "dark");
+    }
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => {
+      const next = prev === "light" ? "dark" : "light";
+      localStorage.setItem("sipandu_theme", next);
+      document.documentElement.classList.toggle("dark", next === "dark");
+      return next;
+    });
+  }, []);
 
   const [documents, setDocuments] = useState<PaymentDocument[]>([]);
   const [stats, setStats] = useState<MonitoringStats | null>(null);
@@ -862,6 +882,8 @@ export const SipanduProvider: React.FC<{ children: ReactNode }> = ({ children })
         selectedDoc,
         login,
         logout,
+        theme,
+        toggleTheme,
         switchUser,
         fetchAllData,
         addToast,
