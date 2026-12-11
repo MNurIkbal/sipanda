@@ -39,8 +39,8 @@ export default function DashboardLayout({
 
   return (
     <div className="min-h-screen bg-[#f8fafc] text-slate-800 flex flex-col font-sans relative overflow-x-hidden selection:bg-blue-600 selection:text-white">
-      {/* Decorative High-End Background: Aurora Silk Mesh & Floating Glows */}
-      <div className="fixed inset-0 pointer-events-none z-0 overflow-hidden">
+      {/* Decorative High-End Background: Aurora Silk Mesh & Floating Glows (Light Mode) */}
+      <div className="sipanda-light-bg fixed inset-0 pointer-events-none z-0 overflow-hidden">
         {/* Soft Multi-stop Ambient Mesh Gradient */}
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_80%_at_50%_-20%,rgba(59,130,246,0.12),rgba(255,255,255,0))]"></div>
 

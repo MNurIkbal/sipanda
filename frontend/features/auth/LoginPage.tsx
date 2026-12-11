@@ -12,6 +12,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Sparkles,
+  BookOpen,
 } from "lucide-react";
 import { User as UserType } from "@/types/sipandu.types";
 import { sipanduApi } from "@/services/api.service";
@@ -20,6 +21,10 @@ import { loginValidationSchema, LoginFormErrors } from "@/schemas/auth.schema";
 interface LoginPageProps {
   onLoginSuccess: (user: UserType, token: string) => void;
 }
+
+// TODO: Ganti dengan link dokumen Manual Book PDF resmi
+const MANUAL_BOOK_PDF_URL =
+  "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf";
 
 const LIGHT_SLIDES = [
   {
@@ -600,6 +605,18 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
                 )}
               </button>
             </form>
+
+            <div className="mt-3 flex justify-center">
+              <a
+                href={MANUAL_BOOK_PDF_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 font-semibold text-xs transition cursor-pointer active:scale-[0.98]"
+              >
+                <BookOpen className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+                <span>Buku Panduan</span>
+              </a>
+            </div>
           </div>
           <div className="text-center pt-6 text-xs text-slate-400">
             &copy; {new Date().getFullYear()} SIPANDA

@@ -19,6 +19,8 @@ import {
   Files,
   ChevronDown,
   X,
+  Headphones,
+  MessageCircle,
 } from "lucide-react";
 import { useSipandu } from "@/context/SipanduContext";
 
@@ -30,6 +32,28 @@ interface SidebarProps {
 export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onMobileClose }) => {
   const { currentUser, documents, loading, fetchAllData } = useSipandu();
   const pathname = usePathname();
+
+  const roleLabel =
+    currentUser?.role === "biro_01"
+      ? "Biro 01"
+      : currentUser?.role === "delegate"
+      ? "Biro 01 (Delegate)"
+      : currentUser?.role === "superadmin"
+      ? "Super Administrator"
+      : "PPK";
+
+  const helpdeskMessage = [
+    "Halo Tim Helpdesk SIPANDA,",
+    "",
+    "Saya memerlukan bantuan terkait aplikasi SIPANDA.",
+    `Nama: ${currentUser?.full_name || "-"}`,
+    `Role: ${roleLabel}`,
+    "",
+    "Kendala / Pertanyaan:",
+    "",
+  ].join("\n");
+
+  const helpdeskHref = `https://wa.me/6285697378105?text=${encodeURIComponent(helpdeskMessage)}`;
 
   // Navigation Menu Items with their respective routes
   const allMenuItems = [
@@ -112,14 +136,27 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onMobileCl
       badge: null,
       description: "Unit, jenis pembayaran & tagihan",
       match: (path: string) => path.startsWith("/master"),
+      external: false,
+    },
+    {
+      id: "helpdesk",
+      href: helpdeskHref,
+      label: "Helpdesk",
+      icon: MessageCircle,
+      badge: null,
+      description: "Bantuan via WhatsApp",
+      match: () => false,
+      external: true,
     },
   ];
 
   // Filter Menu Berdasarkan Role Pengguna:
-  // - PPK: dashboard, documents, supporting-documents, monitoring
-  // - Biro 01: dashboard, monitoring, documents, supporting-documents, reports, audit
-  // - Superadmin: dashboard, reports, audit, users, master (TIDAK BOLEH akses: documents, supporting-documents, monitoring)
+  // - PPK: dashboard, documents, supporting-documents, monitoring, helpdesk
+  // - Biro 01: dashboard, monitoring, documents, supporting-documents, reports, audit, helpdesk
+  // - Superadmin: dashboard, reports, audit, users, master, helpdesk (TIDAK BOLEH akses: documents, supporting-documents, monitoring)
   const menuItems = allMenuItems.filter((item) => {
+    if (item.id === "helpdesk") return true;
+
     if (currentUser?.role === "ppk") {
       return item.id === "dashboard" || item.id === "monitoring" || item.id === "documents" || item.id === "supporting-documents";
     }
@@ -242,18 +279,15 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onMobileCl
             {menuItems.map((item) => {
               const Icon = item.icon;
               const isActive = item.match(pathname);
+              const isExternal = "external" in item && item.external;
+              const itemClassName = `group relative flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left transition-all duration-200 cursor-pointer ${
+                isActive
+                  ? "bg-gradient-to-r from-blue-600 via-blue-500 to-indigo-600 text-white font-bold shadow-lg shadow-blue-600/30 border border-white/20"
+                  : "text-slate-300 hover:bg-white/[0.07] hover:text-white font-semibold"
+              }`;
 
-              return (
-                <Link
-                  key={item.id}
-                  href={item.href}
-                  onClick={() => onMobileClose?.()}
-                  className={`group relative flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left transition-all duration-200 cursor-pointer ${
-                    isActive
-                      ? "bg-gradient-to-r from-blue-600 via-blue-500 to-indigo-600 text-white font-bold shadow-lg shadow-blue-600/30 border border-white/20"
-                      : "text-slate-300 hover:bg-white/[0.07] hover:text-white font-semibold"
-                  }`}
-                >
+              const itemContent = (
+                <>
                   {/* Left Active Glow Indicator */}
                   {isActive && (
                     <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 bg-white rounded-r-full shadow-sm"></span>
@@ -285,6 +319,32 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onMobileCl
                       {item.badge}
                     </span>
                   )}
+                </>
+              );
+
+              if (isExternal) {
+                return (
+                  <a
+                    key={item.id}
+                    href={item.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => onMobileClose?.()}
+                    className={itemClassName}
+                  >
+                    {itemContent}
+                  </a>
+                );
+              }
+
+              return (
+                <Link
+                  key={item.id}
+                  href={item.href}
+                  onClick={() => onMobileClose?.()}
+                  className={itemClassName}
+                >
+                  {itemContent}
                 </Link>
               );
             })}

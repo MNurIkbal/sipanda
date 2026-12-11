@@ -65,7 +65,6 @@ export const MonitoringDashboard: React.FC<MonitoringDashboardProps> = ({
     }
   };
 
-  // Hitung metrik real-time langsung dari daftar dokumen (selaras 100% dengan Timeline Proses di Detail Dokumen)
   const totalDocs = documents.length || stats?.total || 0;
   const draftCount = documents.filter((d) => d.status === "draft").length;
   const submitCount = documents.filter(
@@ -94,7 +93,6 @@ export const MonitoringDashboard: React.FC<MonitoringDashboardProps> = ({
 
   const waitingVerificationTotal = submitCount + reviewCount + resubmittedCount;
 
-  // Hitung rekap nilai nominal berdasarkan kelompok status timeline
   const totalNilaiKeseluruhan =
     documents.reduce((acc, cur) => acc + (Number(cur.nilai_pembayaran) || 0), 0) ||
     stats?.totalNilai ||
@@ -134,11 +132,9 @@ export const MonitoringDashboard: React.FC<MonitoringDashboardProps> = ({
     .filter((d) => ["dikembalikan", "ditolak"].includes(d.status))
     .reduce((acc, cur) => acc + (Number(cur.nilai_pembayaran) || 0), 0);
 
-  // Persentase penyelesaian verifikasi
   const approvalRate =
     totalDocs > 0 ? Math.round((approvedCount / totalDocs) * 100) : 0;
 
-  // Ringkasan per Unit Kerja / Kategori teratas dari dokumen yang ada
   const unitMap = new Map<string, { count: number; nilai: number }>();
   documents.forEach((d) => {
     const unit = d.unit_kerja || "Unit Kerja Lainnya";
@@ -157,9 +153,7 @@ export const MonitoringDashboard: React.FC<MonitoringDashboardProps> = ({
 
   return (
     <div className="space-y-6 pb-8">
-      {/* 1. HERO WELCOME BANNER MODERN */}
       <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-blue-950 to-indigo-950 p-6 sm:p-8 text-white shadow-xl shadow-blue-950/15 border border-slate-800/80">
-        {/* Decorative Mesh & Glow */}
         <div className="absolute -right-20 -top-20 h-80 w-80 rounded-full bg-blue-500/20 blur-3xl pointer-events-none"></div>
         <div className="absolute right-1/4 -bottom-24 h-72 w-72 rounded-full bg-indigo-500/20 blur-3xl pointer-events-none"></div>
         <div className="absolute left-1/3 top-0 h-40 w-40 rounded-full bg-cyan-400/10 blur-2xl pointer-events-none"></div>
@@ -169,7 +163,7 @@ export const MonitoringDashboard: React.FC<MonitoringDashboardProps> = ({
 
             <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-white leading-tight">
               Selamat Datang,{" "}
-              <span className="bg-gradient-to-r from-white via-blue-100 to-cyan-200 bg-clip-text text-transparent">
+              <span className="text-cyan-200">
                 {currentUser?.full_name || "Petugas"}!
               </span>
             </h1>
@@ -180,7 +174,6 @@ export const MonitoringDashboard: React.FC<MonitoringDashboardProps> = ({
 
           </div>
 
-          {/* Right Highlight Financial & Completion Box */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3 shrink-0 lg:min-w-[290px]">
             <div className="bg-white/10 backdrop-blur-xl border border-white/15 p-4 rounded-2xl shadow-lg">
               <div className="flex items-center justify-between">
@@ -284,7 +277,6 @@ export const MonitoringDashboard: React.FC<MonitoringDashboardProps> = ({
           </div>
         </div>
 
-        {/* Card 4: Ditolak (Perlu Revisi) - Disembunyikan untuk role biro_01 & delegate */}
         {currentUser?.role !== "biro_01" && currentUser?.role !== "delegate" && (
           <div
             className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-rose-50/60 via-white to-white p-4 border border-rose-200/90 shadow-xs transition-all duration-300"
@@ -314,7 +306,6 @@ export const MonitoringDashboard: React.FC<MonitoringDashboardProps> = ({
           </div>
         )}
 
-        {/* Card 5: Pengajuan Ulang */}
         <div
           className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-orange-50/60 via-white to-white p-4 border border-orange-200/90 shadow-xs transition-all duration-300"
         >
@@ -342,7 +333,6 @@ export const MonitoringDashboard: React.FC<MonitoringDashboardProps> = ({
           </div>
         </div>
 
-        {/* Card 6: Disetujui */}
         <div
           className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-500 via-emerald-600 to-teal-600 p-4 text-white shadow-lg shadow-emerald-500/20 hover:shadow-2xl hover:shadow-emerald-500/30 hover:-translate-y-1 transition-all duration-300 cursor-pointer"
         >
@@ -403,14 +393,14 @@ export const MonitoringDashboard: React.FC<MonitoringDashboardProps> = ({
             <div className="flex-1 flex flex-col justify-between pt-4">
               {(() => {
                 const stages = [
-                  { label: "1. Draft", value: draftCount, color: "#64748b", desc: "Berkas konsep awal PPK" },
-                  { label: "2. Submit", value: submitCount, color: "#f59e0b", desc: "Menunggu pemeriksaan berkas" },
-                  { label: "3. Review", value: reviewCount, color: "#3b82f6", desc: "Sedang diuji oleh Biro 01" },
+                  { label: "Draft", value: draftCount, color: "#64748b", desc: "Berkas konsep awal PPK" },
+                  { label: "Submit", value: submitCount, color: "#f59e0b", desc: "Menunggu pemeriksaan berkas" },
+                  { label: "Review", value: reviewCount, color: "#3b82f6", desc: "Sedang diuji oleh Biro 01" },
                   ...(currentUser?.role !== "biro_01" && currentUser?.role !== "delegate"
-                    ? [{ label: "4. Ditolak", value: rejectedCount, color: "#f43f5e", desc: "Dikembalikan untuk revisi PPK" }]
+                    ? [{ label: "Ditolak", value: rejectedCount, color: "#f43f5e", desc: "Dikembalikan untuk revisi PPK" }]
                     : []),
-                  { label: (currentUser?.role === "biro_01" || currentUser?.role === "delegate") ? "4. Ulang" : "5. Ulang", value: resubmittedCount, color: "#f97316", desc: "Pasca revisi / perbaikan PPK" },
-                  { label: (currentUser?.role === "biro_01" || currentUser?.role === "delegate") ? "5. Selesai" : "6. Selesai", value: approvedCount, color: "#10b981", desc: "Lolos verifikasi lengkap & valid" },
+                  { label: "Ulang", value: resubmittedCount, color: "#f97316", desc: "Pasca revisi / perbaikan PPK" },
+                  { label: "Selesai", value: approvedCount, color: "#10b981", desc: "Lolos verifikasi lengkap & valid" },
                 ];
 
                 const maxVal = Math.max(1, ...stages.map((s) => s.value));
@@ -597,7 +587,6 @@ export const MonitoringDashboard: React.FC<MonitoringDashboardProps> = ({
                                 fontWeight="500"
                                 fill="#94a3b8"
                               >
-                                {totalDocs > 0 ? `${Math.round((pt.value / totalDocs) * 100)}% dari total` : "0%"}
                               </text>
                             </g>
                           </g>
@@ -818,144 +807,6 @@ export const MonitoringDashboard: React.FC<MonitoringDashboardProps> = ({
               </div>
             </div>
           )}
-        </div>
-      </div>
-
-      {/* Grafik Lingkaran (Donut) & Grafik Batang Representasi Pengajuan */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Grafik Lingkaran (Donut Chart) - Rekapitulasi Nilai Pembayaran */}
-        <div className="lg:col-span-6 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs flex flex-col justify-between">
-          <div>
-            <h3 className="text-sm font-black text-slate-900">Grafik Lingkaran Nilai Pembayaran</h3>
-            <p className="text-xs text-slate-500 mt-0.5">Proporsi nominal pembayaran per tahapan</p>
-          </div>
-          {(() => {
-            const sumBy = (statuses: string[]) =>
-              documents
-                .filter((d) => statuses.includes(String(d.status || "").toLowerCase()))
-                .reduce((acc, d) => acc + Number(d.nilai_pembayaran || 0), 0);
-
-            const items = [
-              { label: "Draft", nominal: sumBy(["draft"]), color: "#64748b" },
-              { label: "Submit", nominal: sumBy(["submit_dokumen", "menunggu_verifikasi"]), color: "#f59e0b" },
-              { label: "Review", nominal: sumBy(["review", "sedang_diproses", "diproses"]), color: "#3b82f6" },
-              { label: "Ditolak", nominal: sumBy(["ditolak", "dikembalikan"]), color: "#f43f5e" },
-              { label: "Pengajuan Ulang", nominal: sumBy(["pengajuan_ulang", "menunggu_verifikasi_ulang"]), color: "#f97316" },
-              { label: "Disetujui", nominal: sumBy(["disetujui", "lengkap_valid", "selesai", "done"]), color: "#10b981" },
-            ];
-            const totalNominal = items.reduce((acc, it) => acc + it.nominal, 0);
-            const sum = totalNominal || 1;
-            const r = 35;
-            const c = 2 * Math.PI * r;
-            let offset = 0;
-
-            return (
-              <div className="flex flex-col sm:flex-row items-center gap-6 my-4">
-                <div className="h-52 w-52 shrink-0 flex items-center justify-center">
-                  <svg viewBox="0 0 140 140" className="h-full w-full -rotate-90">
-                    <circle cx="70" cy="70" r={r} fill="none" stroke="#e2e8f0" strokeWidth="70" className="opacity-30" />
-                    {items.map((it) => {
-                      const seg = (it.nominal / sum) * c;
-                      const dash = `${seg} ${c - seg}`;
-                      const curOffset = offset;
-                      offset += seg;
-                      if (it.nominal === 0) return null;
-                      return (
-                        <circle
-                          key={it.label}
-                          cx="70"
-                          cy="70"
-                          r={r}
-                          fill="none"
-                          stroke={it.color}
-                          strokeWidth="70"
-                          strokeDasharray={dash}
-                          strokeDashoffset={-curOffset}
-                          strokeLinecap="butt"
-                        />
-                      );
-                    })}
-                  </svg>
-                </div>
-                <div className="flex-1 w-full space-y-2">
-                  {items.map((it) => (
-                    <div key={it.label} className="flex items-center justify-between gap-2 text-xs">
-                      <span className="inline-flex items-center gap-2 font-semibold text-slate-700 truncate">
-                        <span className="h-2.5 w-2.5 rounded-full shrink-0" style={{ backgroundColor: it.color }} />
-                        {it.label}
-                      </span>
-                      <span className="font-bold text-slate-900 shrink-0">
-                        Rp {it.nominal.toLocaleString("id-ID")}
-                      </span>
-                    </div>
-                  ))}
-                  <div className="pt-2 mt-2 border-t border-slate-200 flex items-center justify-between text-xs">
-                    <span className="font-extrabold text-slate-600 uppercase">Total Nilai</span>
-                    <span className="font-black text-slate-900">
-                      Rp {totalNominal.toLocaleString("id-ID")}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            );
-          })()}
-        </div>
-
-        {/* Grafik Batang Horizontal (Dokumen Pendukung & Berkas Resmi: Disetujui, Ditolak, Draft) */}
-        <div className="lg:col-span-6 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs flex flex-col justify-between">
-          <div>
-            <h3 className="text-sm font-black text-slate-900">Grafik Batang Status Dokumen</h3>
-            <p className="text-xs text-slate-500 mt-0.5">Jumlah dokumen pendukung & berkas resmi (Disetujui, Ditolak, Draft)</p>
-          </div>
-          {(() => {
-            let attApproved = 0;
-            let attRejected = 0;
-            let attDraft = 0;
-
-            documents.forEach((doc) => {
-              (doc.attachments || []).forEach((att: any) => {
-                const v = String(att?.verification_status || "").toLowerCase();
-                if (v === "approved" || v === "disetujui") attApproved++;
-                else if (v === "rejected" || v === "ditolak") attRejected++;
-                else attDraft++;
-              });
-              const verif = (doc as any).official_docs_verification || {};
-              (["BAST", "BAP", "BAPP"] as const).forEach((t) => {
-                const isGen =
-                  t === "BAST" ? doc.bast_generated : t === "BAP" ? doc.bap_generated : doc.bapp_generated;
-                if (!isGen) return;
-                const v = String(verif[t]?.status || "").toLowerCase();
-                if (v === "approved" || v === "disetujui") attApproved++;
-                else if (v === "rejected" || v === "ditolak") attRejected++;
-                else attDraft++;
-              });
-            });
-
-            const bars = [
-              { label: "Disetujui", count: attApproved, color: "bg-emerald-500" },
-              { label: "Ditolak", count: attRejected, color: "bg-rose-500" },
-              { label: "Draft", count: attDraft, color: "bg-blue-500" },
-            ];
-            const maxBar = Math.max(1, ...bars.map((b) => b.count));
-            return (
-              <div className="space-y-4 my-4">
-                {bars.map((b) => {
-                  const w = Math.round((b.count / maxBar) * 100);
-                  return (
-                    <div key={b.label} className="space-y-1.5">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-semibold text-slate-700">{b.label}</span>
-                        <span className="font-black text-slate-900">{b.count} dokumen</span>
-                      </div>
-                      <div className="h-3 w-full rounded-full bg-slate-100 overflow-hidden">
-                        <div className={`h-full rounded-full ${b.color} transition-all duration-300`} style={{ width: `${w}%` }} />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            );
-          })()}
         </div>
       </div>
 
