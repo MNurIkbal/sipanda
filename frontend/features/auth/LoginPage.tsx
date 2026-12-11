@@ -606,17 +606,15 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
               </button>
             </form>
 
-            <div className="mt-3 flex justify-start">
-              <a
-                href={MANUAL_BOOK_PDF_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 font-semibold text-xs transition cursor-pointer active:scale-[0.98]"
-              >
-                <BookOpen className="h-3.5 w-3.5 text-blue-600 shrink-0" />
-                <span>Buku Panduan</span>
-              </a>
-            </div>
+            <a
+              href={MANUAL_BOOK_PDF_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full mt-3 py-3.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold text-sm flex items-center justify-center gap-2 transition cursor-pointer active:scale-[0.99]"
+            >
+              <BookOpen className="h-4 w-4 text-blue-600 shrink-0" />
+              <span>Buku Panduan</span>
+            </a>
           </div>
           <div className="text-center pt-6 text-xs text-slate-400">
             &copy; {new Date().getFullYear()} SIPANDA
