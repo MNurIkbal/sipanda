@@ -1215,7 +1215,7 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
               <div className="bg-white rounded-xl border border-slate-200/80 shadow-xs p-4">
                 <h4 className="font-bold text-slate-800 text-xs mb-3.5">Timeline Proses</h4>
 
-                <div className="max-h-[170px] overflow-y-auto pr-1">
+                <div className="max-h-[340px] overflow-y-auto pr-1">
                   <div className="relative pl-6 space-y-5 before:absolute before:left-[11px] before:top-2 before:bottom-2 before:w-[2px] before:bg-slate-200 dark:before:bg-slate-700">
                   {timelineSteps.map((step, idx) => {
                     const isDisetujuiFinal =
