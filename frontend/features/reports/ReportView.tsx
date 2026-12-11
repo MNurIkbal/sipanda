@@ -48,9 +48,30 @@ export const ReportView: React.FC<ReportViewProps> = ({
     variant: "warning",
   });
 
-  // Filter States
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
+  // Ambil tanggal hari ini dalam format YYYY-MM-DD (waktu lokal)
+  const getTodayIso = () => {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, "0");
+    const d = String(now.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  };
+
+  // Konversi tanggal ISO/timestamp ke YYYY-MM-DD waktu lokal
+  const toLocalIsoDate = (raw?: string | null) => {
+    if (!raw) return "";
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw.trim())) return raw.trim();
+    const d = new Date(raw);
+    if (Number.isNaN(d.getTime())) return raw.split("T")[0] || "";
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  };
+
+  // Filter States (default: hari ini)
+  const [startDate, setStartDate] = useState(getTodayIso());
+  const [endDate, setEndDate] = useState(getTodayIso());
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [filterErrors, setFilterErrors] = useState<ReportFilterErrors>({});
 
@@ -138,12 +159,12 @@ export const ReportView: React.FC<ReportViewProps> = ({
         }
       }
 
-      // 2. Filter Tanggal Pengajuan
-      const docDate = doc.tanggal_pengajuan ? doc.tanggal_pengajuan.split("T")[0] : "";
-      if (startDate && docDate && docDate < startDate) {
+      // 2. Filter Tanggal Pengajuan (pakai fallback & konversi ke tanggal lokal YYYY-MM-DD)
+      const docDate = toLocalIsoDate(doc.tanggal_pengajuan || doc.tanggal_dokumen || doc.created_at);
+      if (startDate && (!docDate || docDate < startDate)) {
         return false;
       }
-      if (endDate && docDate && docDate > endDate) {
+      if (endDate && (!docDate || docDate > endDate)) {
         return false;
       }
 
@@ -735,7 +756,7 @@ export const ReportView: React.FC<ReportViewProps> = ({
               {currentUser?.role === "ppk" && <option value="draft">Draft</option>}
               <option value="submit_dokumen">Submit Dokumen</option>
               <option value="review">Review</option>
-              {currentUser?.role === "ppk" && <option value="dikembalikan">Ditolak</option>}
+              <option value="dikembalikan">Ditolak</option>
               <option value="menunggu_verifikasi_ulang">Pengajuan Ulang</option>
               <option value="lengkap_valid">Disetujui</option>
             </select>
@@ -805,13 +826,6 @@ export const ReportView: React.FC<ReportViewProps> = ({
                       <p className="text-xs text-slate-400 mt-1">
                         Tidak ada berkas yang sesuai dengan kombinasi filter tanggal dan status saat ini.
                       </p>
-                      <button
-                        type="button"
-                        onClick={handleResetFilter}
-                        className="mt-3 px-3 py-1.5 rounded-xl bg-blue-50 text-blue-600 hover:bg-blue-100 font-bold text-xs transition cursor-pointer"
-                      >
-                        Reset Filter
-                      </button>
                     </div>
                   </td>
                 </tr>

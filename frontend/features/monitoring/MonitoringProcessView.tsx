@@ -119,7 +119,6 @@ function resolveAttachmentStatus(att: any, docStatus: string): ItemStatusKey {
   if (v === "resubmitted" || v === "pengajuan_ulang") return "ajuan_ulang";
   const ds = String(docStatus || "").toLowerCase();
   if (ds === "ditolak" || ds === "dikembalikan") return "ditolak";
-  if (ds === "draft") return "draft";
   return "submit";
 }
 
@@ -535,29 +534,29 @@ export const MonitoringProcessView: React.FC<MonitoringProcessViewProps> = ({
                   </div>
 
                   {/* Multi-segment progress bar */}
-                  <div className="mt-1.5 h-2 w-full rounded-full bg-slate-100 overflow-hidden flex">
+                  <div className="mt-1.5 h-2 w-full rounded-full bg-slate-100 border border-slate-200/70 overflow-hidden flex">
                     {stats.disetujui > 0 && (
                       <div
-                        className="bg-emerald-500 h-full"
-                        style={{ width: `${(stats.disetujui / stats.totalMaster) * 100}%` }}
+                        className="h-full"
+                        style={{ width: `${(stats.disetujui / stats.totalMaster) * 100}%`, backgroundColor: "#10b981" }}
                       />
                     )}
                     {stats.ajuan_ulang > 0 && (
                       <div
-                        className="bg-amber-500 h-full"
-                        style={{ width: `${(stats.ajuan_ulang / stats.totalMaster) * 100}%` }}
+                        className="h-full"
+                        style={{ width: `${(stats.ajuan_ulang / stats.totalMaster) * 100}%`, backgroundColor: "#f59e0b" }}
                       />
                     )}
                     {stats.submit > 0 && (
                       <div
-                        className="bg-blue-500 h-full"
-                        style={{ width: `${(stats.submit / stats.totalMaster) * 100}%` }}
+                        className="h-full"
+                        style={{ width: `${(stats.submit / stats.totalMaster) * 100}%`, backgroundColor: "#3b82f6" }}
                       />
                     )}
                     {stats.ditolak > 0 && (
                       <div
-                        className="bg-rose-500 h-full"
-                        style={{ width: `${(stats.ditolak / stats.totalMaster) * 100}%` }}
+                        className="h-full"
+                        style={{ width: `${(stats.ditolak / stats.totalMaster) * 100}%`, backgroundColor: "#f43f5e" }}
                       />
                     )}
                   </div>
@@ -709,36 +708,40 @@ export const MonitoringProcessView: React.FC<MonitoringProcessViewProps> = ({
                     </span>
                     <span className="font-black text-emerald-600">{selectedStats.pct}% Selesai</span>
                   </div>
-                  <div className="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden flex">
+                  <div className="h-2.5 w-full rounded-full bg-slate-100 border border-slate-200/70 overflow-hidden flex">
                     {selectedStats.disetujui > 0 && (
                       <div
-                        className="bg-emerald-500 h-full"
+                        className="h-full"
                         style={{
                           width: `${(selectedStats.disetujui / selectedStats.totalMaster) * 100}%`,
+                          backgroundColor: "#10b981",
                         }}
                       />
                     )}
                     {selectedStats.ajuan_ulang > 0 && (
                       <div
-                        className="bg-amber-500 h-full"
+                        className="h-full"
                         style={{
                           width: `${(selectedStats.ajuan_ulang / selectedStats.totalMaster) * 100}%`,
+                          backgroundColor: "#f59e0b",
                         }}
                       />
                     )}
                     {selectedStats.submit > 0 && (
                       <div
-                        className="bg-blue-500 h-full"
+                        className="h-full"
                         style={{
                           width: `${(selectedStats.submit / selectedStats.totalMaster) * 100}%`,
+                          backgroundColor: "#3b82f6",
                         }}
                       />
                     )}
                     {selectedStats.ditolak > 0 && (
                       <div
-                        className="bg-rose-500 h-full"
+                        className="h-full"
                         style={{
                           width: `${(selectedStats.ditolak / selectedStats.totalMaster) * 100}%`,
+                          backgroundColor: "#f43f5e",
                         }}
                       />
                     )}
@@ -754,10 +757,9 @@ export const MonitoringProcessView: React.FC<MonitoringProcessViewProps> = ({
                         title: "Belum Diupload",
                         sub: "Belum dikirim",
                         count: selectedStats.draft,
-                        dot: "bg-slate-400",
+                        color: "#94a3b8",
                         activeCls: "border-slate-400 bg-slate-50/80 ring-2 ring-slate-400/20 shadow-sm",
                         badgeCls: "bg-slate-100 text-slate-600",
-                        barCls: "bg-slate-400",
                       },
                       {
                         key: "submit" as ItemStatusKey,
@@ -765,10 +767,9 @@ export const MonitoringProcessView: React.FC<MonitoringProcessViewProps> = ({
                         title: "Draft",
                         sub: "Review Biro 01",
                         count: selectedStats.submit,
-                        dot: "bg-blue-500",
+                        color: "#3b82f6",
                         activeCls: "border-blue-500 bg-blue-50/60 ring-2 ring-blue-500/20 shadow-sm",
                         badgeCls: "bg-blue-50 text-blue-700",
-                        barCls: "bg-blue-500",
                       },
                       {
                         key: "ditolak" as ItemStatusKey,
@@ -776,10 +777,9 @@ export const MonitoringProcessView: React.FC<MonitoringProcessViewProps> = ({
                         title: "Ditolak",
                         sub: "Perlu revisi",
                         count: selectedStats.ditolak,
-                        dot: "bg-rose-500",
+                        color: "#f43f5e",
                         activeCls: "border-rose-500 bg-rose-50/60 ring-2 ring-rose-500/20 shadow-sm",
                         badgeCls: "bg-rose-50 text-rose-700",
-                        barCls: "bg-rose-500",
                       },
                       {
                         key: "ajuan_ulang" as ItemStatusKey,
@@ -787,10 +787,9 @@ export const MonitoringProcessView: React.FC<MonitoringProcessViewProps> = ({
                         title: "Ajuan Ulang",
                         sub: "Revisi diajukan",
                         count: selectedStats.ajuan_ulang,
-                        dot: "bg-amber-500",
+                        color: "#f59e0b",
                         activeCls: "border-amber-500 bg-amber-50/60 ring-2 ring-amber-500/20 shadow-sm",
                         badgeCls: "bg-amber-50 text-amber-700",
-                        barCls: "bg-amber-500",
                       },
                       {
                         key: "disetujui" as ItemStatusKey,
@@ -798,10 +797,9 @@ export const MonitoringProcessView: React.FC<MonitoringProcessViewProps> = ({
                         title: "Disetujui",
                         sub: "Terverifikasi",
                         count: selectedStats.disetujui,
-                        dot: "bg-emerald-500",
+                        color: "#10b981",
                         activeCls: "border-emerald-500 bg-emerald-50/60 ring-2 ring-emerald-500/20 shadow-sm",
                         badgeCls: "bg-emerald-50 text-emerald-700",
-                        barCls: "bg-emerald-500",
                       },
                     ].map((card) => {
                       const active = statusFilter === card.key;
@@ -821,9 +819,15 @@ export const MonitoringProcessView: React.FC<MonitoringProcessViewProps> = ({
                               : "border-slate-200/80 bg-white hover:border-slate-300"
                           }`}
                         >
-                          <div className={`absolute top-0 left-0 right-0 h-1 ${card.barCls} ${active ? "opacity-100" : "opacity-60 group-hover:opacity-100"} transition-opacity`} />
+                          <div
+                            className={`absolute top-0 left-0 right-0 h-1 ${active ? "opacity-100" : "opacity-60 group-hover:opacity-100"} transition-opacity`}
+                            style={{ backgroundColor: card.color }}
+                          />
                           <div className="flex items-center justify-between mb-2 pt-0.5">
-                            <span className={`h-2.5 w-2.5 rounded-full ${card.dot} ring-4 ring-slate-100/80`} />
+                            <span
+                              className="h-2.5 w-2.5 rounded-full ring-4 ring-slate-100/80"
+                              style={{ backgroundColor: card.color }}
+                            />
                             <span className="text-[10px] font-extrabold text-slate-400 tracking-wider">{card.num}</span>
                           </div>
                           <div className="flex items-baseline justify-between gap-1">
@@ -1087,7 +1091,8 @@ export const MonitoringProcessView: React.FC<MonitoringProcessViewProps> = ({
                     {/* Kiri: Timeline Proses */}
                     <div className="lg:col-span-5 rounded-2xl border border-slate-200/80 p-4 bg-slate-50/30">
                       <h3 className="text-xs font-black text-slate-800 mb-4">Timeline Proses</h3>
-                      <div className="relative pl-6 space-y-5 before:content-[''] before:absolute before:left-[9px] before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
+                      <div className="max-h-[500px] overflow-y-auto pr-1">
+                        <div className="relative pl-6 space-y-5 before:content-[''] before:absolute before:left-[9px] before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
                         {(() => {
                           const docLogs = (auditLogs || []).filter(
                             (l: AuditTrail) =>
@@ -1179,15 +1184,23 @@ export const MonitoringProcessView: React.FC<MonitoringProcessViewProps> = ({
                                   st.rejected
                                     ? "bg-white border-rose-500 text-rose-500"
                                     : st.done
-                                    ? "bg-emerald-500 border-emerald-500 text-white"
+                                    ? "border-emerald-500 text-white"
                                     : "bg-white border-slate-300 text-slate-300"
                                 }`}
+                                style={
+                                  st.done && !st.rejected
+                                    ? { backgroundColor: "#10b981", borderColor: "#10b981" }
+                                    : undefined
+                                }
                               >
                                 {st.rejected ? (
-                                  <span className="h-2 w-2 rounded-full bg-rose-500" />
-                                ) : (
+                                  <span
+                                    className="h-2 w-2 rounded-full"
+                                    style={{ backgroundColor: "#f43f5e" }}
+                                  />
+                                ) : st.done ? (
                                   <CheckCircle2 className="h-3 w-3" />
-                                )}
+                                ) : null}
                               </span>
                               <div>
                                 <p
@@ -1214,13 +1227,14 @@ export const MonitoringProcessView: React.FC<MonitoringProcessViewProps> = ({
                             </div>
                           ));
                         })()}
+                        </div>
                       </div>
                     </div>
 
                     {/* Kanan: Riwayat Status */}
                     <div className="lg:col-span-7 rounded-2xl border border-slate-200/80 p-4 bg-white">
                       <h3 className="text-xs font-black text-slate-800 mb-4">Riwayat Status</h3>
-                      <div className="space-y-3 max-h-[420px] overflow-y-auto pr-1">
+                      <div className="space-y-3 max-h-[500px] overflow-y-auto pr-1">
                         {(() => {
                           const docLogs = (auditLogs || []).filter(
                             (l: AuditTrail) =>

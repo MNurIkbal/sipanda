@@ -2,7 +2,7 @@ const AuditTrail = require('../models/audit.model');
 const db = require('../config/db');
 
 class AuditRepository {
-  async findAll({ document_id, search, page, limit } = {}) {
+  async findAll({ document_id, search, start_date, end_date, page, limit } = {}) {
     let baseWhere = `WHERE 1=1`;
     const params = [];
 
@@ -20,6 +20,16 @@ class AuditRepository {
         LOWER(a.description) LIKE $${params.length} OR
         LOWER(COALESCE(d.nomor_surat, substring(a.description from 'Ref No: ([^\\)]+)'), '')) LIKE $${params.length}
       )`;
+    }
+
+    if (start_date && String(start_date).trim()) {
+      params.push(String(start_date).trim());
+      baseWhere += ` AND a.created_at::date >= $${params.length}::date`;
+    }
+
+    if (end_date && String(end_date).trim()) {
+      params.push(String(end_date).trim());
+      baseWhere += ` AND a.created_at::date <= $${params.length}::date`;
     }
 
     // Hitung total log sesuai filter

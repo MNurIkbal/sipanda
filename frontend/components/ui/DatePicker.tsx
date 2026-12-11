@@ -209,7 +209,7 @@ export const DatePicker: React.FC<DatePickerProps> = ({
   };
 
   return (
-    <div ref={containerRef} className={`relative w-full ${className}`}>
+    <div ref={containerRef} className={`relative z-10 w-full ${className}`}>
       {/* Trigger Button */}
       <div
         onClick={() => {
@@ -253,7 +253,8 @@ export const DatePicker: React.FC<DatePickerProps> = ({
             top: coords.placeAbove ? undefined : `${coords.top}px`,
             bottom: coords.placeAbove ? `${window.innerHeight - coords.top}px` : undefined,
             left: `${coords.left}px`,
-            zIndex: 999999,
+            zIndex: 2147483647,
+            pointerEvents: "auto",
           }}
           className="bg-white rounded-2xl shadow-2xl border border-slate-200 p-4 w-72 animate-in fade-in zoom-in-95 duration-100 select-none text-slate-800"
         >

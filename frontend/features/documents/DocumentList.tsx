@@ -179,10 +179,10 @@ export const DocumentList: React.FC<DocumentListProps> = ({
           return localDoc;
         })
         .filter((doc) => {
-          // 1. Jika role adalah Biro 01 / Delegate dan dokumen baru saja diubah menjadi 'dikembalikan'/'ditolak' atau 'draft', otomatis hilangkan dari daftar
+          // 1. Jika role adalah Biro 01 / Delegate dan dokumen baru saja diubah menjadi 'draft', otomatis hilangkan dari daftar
           if (
             (currentUser?.role === "biro_01" || currentUser?.role === "delegate") &&
-            (doc.status === "dikembalikan" || doc.status === "ditolak" || doc.status === "draft")
+            doc.status === "draft"
           ) {
             removedCount++;
             return false;
@@ -344,7 +344,7 @@ export const DocumentList: React.FC<DocumentListProps> = ({
                   {currentUser?.role === "ppk" && <option value="draft">Draft</option>}
                   <option value="submit_dokumen">Submit Dokumen</option>
                   <option value="review">Review</option>
-                  {currentUser?.role === "ppk" && <option value="dikembalikan">Ditolak</option>}
+                  <option value="dikembalikan">Ditolak</option>
                   <option value="menunggu_verifikasi_ulang">Pengajuan Ulang</option>
                   <option value="lengkap_valid">Disetujui</option>
                 </select>

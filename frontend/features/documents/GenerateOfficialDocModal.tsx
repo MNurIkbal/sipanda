@@ -1370,7 +1370,7 @@ export const GenerateOfficialDocModal: React.FC<GenerateOfficialDocModalProps> =
             </h3>
 
             <div className="space-y-2.5">
-              <div className="max-w-md">
+              <div className="max-w-md relative z-20">
                 <label className="block font-bold text-slate-700 mb-1 text-xs">
                   Pilih Tanggal Pelaksanaan <span className="text-red-500">*</span>
                 </label>

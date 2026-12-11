@@ -307,27 +307,38 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
     }
   };
 
-  // Log teranyar tiap tahap
-  const submitLog = [...docAuditLogs].reverse().find((l) => l.action === "SUBMIT_DOKUMEN" || l.new_status === "submit_dokumen");
-  const reviewLog = [...docAuditLogs].reverse().find((l) => l.action === "REVIEW_DOCUMENT" || l.new_status === "review");
-  const rejectLog = [...docAuditLogs].reverse().find((l) => l.action === "VERIFY_REJECT" || l.new_status === "dikembalikan" || l.new_status === "ditolak");
-  const reviseLog = [...docAuditLogs].reverse().find((l) => l.action === "RESUBMIT_DOKUMEN" || l.action === "REVISE_DOCUMENT" || l.new_status === "menunggu_verifikasi_ulang" || l.new_status === "pengajuan_ulang");
-  const approveLog = [...docAuditLogs].reverse().find((l) => l.action === "VERIFY_APPROVE" || l.new_status === "lengkap_valid" || l.new_status === "disetujui");
-
   // Status flags
-  const isRejected = document.status === "dikembalikan" || document.status === "ditolak";
-  const isPengajuanUlang = document.status === "menunggu_verifikasi_ulang" || document.status === "pengajuan_ulang";
-  const hasEverBeenRejected = Boolean(rejectLog || isRejected || isPengajuanUlang);
-  const hasEverBeenResubmitted = Boolean(reviseLog || isPengajuanUlang);
+  const docStatusLower = String(document.status || "").toLowerCase();
+  const isRejected = docStatusLower === "dikembalikan" || docStatusLower === "ditolak";
+  const isApproved =
+    docStatusLower === "lengkap_valid" ||
+    docStatusLower === "disetujui" ||
+    docStatusLower === "dana_cair" ||
+    docStatusLower === "selesai";
 
-  // Jika dokumen ini diajukan ulang dan sedang dalam review ulang oleh Biro 01:
-  // Alur siklus: Draft -> Submit -> Review -> Ditolak -> Pengajuan Ulang -> Review (Ulang) -> Disetujui
-  const isReviewingResubmission =
-    hasEverBeenResubmitted &&
-    (document.status === "review" || document.status === "lengkap_valid" || document.status === "disetujui");
+  const latestSubmitLog = [...docAuditLogs]
+    .reverse()
+    .find((l) => String(l.action || "").toUpperCase().includes("SUBMIT"));
 
-  // Timeline tahapan proses komprehensif:
-  const timelineSteps = [
+  const cycleLogs = latestSubmitLog
+    ? docAuditLogs.filter(
+        (l) => new Date(l.created_at).getTime() >= new Date(latestSubmitLog.created_at).getTime()
+      )
+    : docAuditLogs;
+
+  const chronoLogs = [...cycleLogs].sort(
+    (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+  );
+
+  // Timeline tahapan proses komprehensif (kronologis sesuai audit trail):
+  const timelineSteps: Array<{
+    key: string;
+    label: string;
+    date: string | null;
+    userName?: string | null;
+    isDanger?: boolean;
+    isWarning?: boolean;
+  }> = [
     {
       key: "draft",
       label: "Draft Dokumen",
@@ -336,110 +347,78 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
     {
       key: "submit_dokumen",
       label: "Submit Dokumen",
-      date: submitLog?.created_at
-        ? formatDateTimeID(submitLog.created_at)
-        : document.status !== "draft"
+      date: latestSubmitLog?.created_at
+        ? formatDateTimeID(latestSubmitLog.created_at)
+        : docStatusLower !== "draft"
         ? formatDateTimeID(document.updated_at || document.created_at)
-        : null,
-    },
-    {
-      key: "review_awal",
-      label: "Review",
-      date: reviewLog?.created_at
-        ? formatDateTimeID(reviewLog.created_at)
-        : document.status !== "draft" && document.status !== "submit_dokumen"
-        ? formatDateTimeID(document.updated_at || document.created_at)
-        : null,
-      userName: reviewLog?.user_name || null,
-    },
-    ...(hasEverBeenRejected
-      ? [
-          {
-            key: "ditolak",
-            label: "Ditolak (Perlu Revisi)",
-            date: rejectLog?.created_at
-              ? formatDateTimeID(rejectLog.created_at)
-              : isRejected
-              ? document.tanggal_verifikasi
-                ? formatDateTimeID(document.tanggal_verifikasi)
-                : formatDateTimeID(document.updated_at || document.created_at)
-              : null,
-            isDanger: true,
-          },
-        ]
-      : []),
-    ...(hasEverBeenResubmitted
-      ? [
-          {
-            key: "pengajuan_ulang",
-            label: "Pengajuan Ulang PPK",
-            date: reviseLog?.created_at
-              ? formatDateTimeID(reviseLog.created_at)
-              : isPengajuanUlang
-              ? formatDateTimeID(document.updated_at || document.created_at)
-              : null,
-            isWarning: true,
-          },
-        ]
-      : []),
-    ...(isReviewingResubmission
-      ? [
-          {
-            key: "review_ulang",
-            label: "Review Pengajuan Ulang",
-            date:
-              document.status === "review"
-                ? formatDateTimeID(document.updated_at || new Date().toISOString())
-                : reviewLog?.created_at
-                ? formatDateTimeID(reviewLog.created_at)
-                : null,
-            userName: reviewLog?.user_name || null,
-          },
-        ]
-      : []),
-    {
-      key: "disetujui",
-      label: "Disetujui",
-      date: approveLog?.created_at
-        ? formatDateTimeID(approveLog.created_at)
-        : document.status === "lengkap_valid" || document.status === "disetujui"
-        ? document.tanggal_verifikasi
-          ? formatDateTimeID(document.tanggal_verifikasi)
-          : formatDateTimeID(document.updated_at || document.created_at)
         : null,
     },
   ];
 
-  // Determine current active step index dynamically
-  const getActiveStepIndex = () => {
-    switch (document.status) {
-      case "draft":
-        return timelineSteps.findIndex((s) => s.key === "draft");
-      case "submit_dokumen":
-      case "menunggu_verifikasi":
-        return timelineSteps.findIndex((s) => s.key === "submit_dokumen");
-      case "review":
-      case "sedang_diverifikasi":
-        return isReviewingResubmission
-          ? timelineSteps.findIndex((s) => s.key === "review_ulang")
-          : timelineSteps.findIndex((s) => s.key === "review_awal");
-      case "dikembalikan":
-      case "ditolak":
-        return timelineSteps.findIndex((s) => s.key === "ditolak");
-      case "menunggu_verifikasi_ulang":
-      case "pengajuan_ulang":
-        return timelineSteps.findIndex((s) => s.key === "pengajuan_ulang");
-      case "lengkap_valid":
-      case "disetujui":
-      case "dana_cair":
-      case "selesai":
-        return timelineSteps.findIndex((s) => s.key === "disetujui");
-      default:
-        return 1;
+  let resubmitCount = 0;
+  chronoLogs.forEach((log, idx) => {
+    const act = String(log.action || "").toUpperCase();
+    const newSt = String(log.new_status || "").toLowerCase();
+    if (act === "REVIEW_DOCUMENT") {
+      timelineSteps.push({
+        key: `review_${idx}`,
+        label: resubmitCount > 0 ? `Review Pengajuan Ulang #${resubmitCount}` : "Review",
+        date: formatDateTimeID(log.created_at),
+        userName: log.user_name || (document as any).verifikator_name || null,
+      });
+    } else if (act.includes("REJECT")) {
+      timelineSteps.push({
+        key: `ditolak_${idx}`,
+        label: "Ditolak (Perlu Revisi)",
+        date: formatDateTimeID(log.created_at),
+        userName: log.user_name || (document as any).verified_by_name || null,
+        isDanger: isRejected && idx === chronoLogs.length - 1,
+      });
+    } else if (
+      act.includes("RESUBMIT") ||
+      act.includes("REVISE") ||
+      newSt === "menunggu_verifikasi_ulang" ||
+      newSt === "pengajuan_ulang"
+    ) {
+      resubmitCount++;
+      timelineSteps.push({
+        key: `pengajuan_ulang_${resubmitCount}`,
+        label: `Pengajuan Ulang PPK #${resubmitCount}`,
+        date: formatDateTimeID(log.created_at),
+        userName: log.user_name || document.ppk_name || null,
+        isWarning:
+          (docStatusLower === "menunggu_verifikasi_ulang" || docStatusLower === "pengajuan_ulang") &&
+          idx === chronoLogs.length - 1,
+      });
+    } else if (act.includes("APPROVE")) {
+      timelineSteps.push({
+        key: `disetujui_${idx}`,
+        label: "Disetujui",
+        date: formatDateTimeID(log.created_at),
+        userName: log.user_name || (document as any).verified_by_name || null,
+      });
     }
-  };
+  });
 
-  const activeIndex = getActiveStepIndex();
+  if (!isApproved && !chronoLogs.some((l) => String(l.action || "").toUpperCase().includes("APPROVE"))) {
+    timelineSteps.push({
+      key: "disetujui",
+      label: "Disetujui",
+      date: null,
+    });
+  }
+
+  // Determine current active step index dynamically
+  const activeIndex = (() => {
+    if (docStatusLower === "draft") return 0;
+    if (isApproved) return timelineSteps.length - 1;
+    // Jika masih ada step "Disetujui" di akhir yang belum tercapai, step aktif adalah step sebelum "Disetujui"
+    const lastIdx = timelineSteps.length - 1;
+    if (timelineSteps[lastIdx]?.key === "disetujui") {
+      return Math.max(0, lastIdx - 1);
+    }
+    return lastIdx;
+  })();
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-0 md:p-3 overflow-hidden animate-fade-in">
@@ -1236,7 +1215,8 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
               <div className="bg-white rounded-xl border border-slate-200/80 shadow-xs p-4">
                 <h4 className="font-bold text-slate-800 text-xs mb-3.5">Timeline Proses</h4>
 
-                <div className="relative pl-6 space-y-5 before:absolute before:left-[11px] before:top-2 before:bottom-2 before:w-[2px] before:bg-slate-200">
+                <div className="max-h-[170px] overflow-y-auto pr-1">
+                  <div className="relative pl-6 space-y-5 before:absolute before:left-[11px] before:top-2 before:bottom-2 before:w-[2px] before:bg-slate-200 dark:before:bg-slate-700">
                   {timelineSteps.map((step, idx) => {
                     const isDisetujuiFinal =
                       step.key === "disetujui" &&
@@ -1252,21 +1232,21 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
                         {/* Dot / Icon */}
                         <div className="absolute -left-6 mt-0.5 flex items-center justify-center bg-white">
                           {isPassed ? (
-                            <div className="w-5 h-5 rounded-full bg-emerald-500 text-white flex items-center justify-center">
+                            <div className="w-5 h-5 rounded-full !bg-emerald-500 text-white flex items-center justify-center">
                               <CheckCircle2 className="h-4 w-4" />
                             </div>
                           ) : isCurrent ? (
                             (step as any).isDanger ? (
                               <div className="w-5 h-5 rounded-full border-2 border-rose-600 bg-white flex items-center justify-center">
-                                <div className="w-2 h-2 rounded-full bg-rose-600 animate-pulse" />
+                                <div className="w-2 h-2 rounded-full !bg-rose-600 animate-pulse" />
                               </div>
                             ) : (step as any).isWarning ? (
                               <div className="w-5 h-5 rounded-full border-2 border-orange-500 bg-white flex items-center justify-center">
-                                <div className="w-2 h-2 rounded-full bg-orange-500 animate-pulse" />
+                                <div className="w-2 h-2 rounded-full !bg-orange-500 animate-pulse" />
                               </div>
                             ) : (
                               <div className="w-5 h-5 rounded-full border-2 border-blue-600 bg-white flex items-center justify-center">
-                                <div className="w-2 h-2 rounded-full bg-blue-600 animate-pulse" />
+                                <div className="w-2 h-2 rounded-full !bg-blue-600 animate-pulse" />
                               </div>
                             )
                           ) : (
@@ -1308,6 +1288,7 @@ export const DocumentDetailModal: React.FC<DocumentDetailModalProps> = ({
                       </div>
                     );
                   })}
+                  </div>
                 </div>
               </div>
 

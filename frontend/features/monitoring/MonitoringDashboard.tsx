@@ -197,9 +197,10 @@ export const MonitoringDashboard: React.FC<MonitoringDashboardProps> = ({
       </div>
 
       <div className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 ${(currentUser?.role === "biro_01" || currentUser?.role === "delegate") ? "xl:grid-cols-5" : "xl:grid-cols-6"} gap-4`}>
-        <div
-          className="group relative overflow-hidden rounded-2xl bg-white p-4 border border-slate-200/90 shadow-xs transition-all duration-300"
-        >
+        {currentUser?.role !== "biro_01" && currentUser?.role !== "delegate" && (
+          <div
+            className="group relative overflow-hidden rounded-2xl bg-white p-4 border border-slate-200/90 shadow-xs transition-all duration-300"
+          >
           <div className="absolute -right-6 -top-6 w-20 h-20 bg-slate-500/5 rounded-full blur-2xl group-hover:bg-slate-500/15 transition-all"></div>
           <div className="flex items-center justify-between mb-2.5 relative z-10">
             <span className="text-[11px] font-extrabold text-slate-600 uppercase tracking-wider">
@@ -222,6 +223,7 @@ export const MonitoringDashboard: React.FC<MonitoringDashboardProps> = ({
             </span>
           </div>
         </div>
+        )}
 
         <div
           className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-amber-50/60 via-white to-white p-4 border border-amber-200/90 shadow-xs transition-all duration-300"
@@ -277,10 +279,9 @@ export const MonitoringDashboard: React.FC<MonitoringDashboardProps> = ({
           </div>
         </div>
 
-        {currentUser?.role !== "biro_01" && currentUser?.role !== "delegate" && (
-          <div
-            className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-rose-50/60 via-white to-white p-4 border border-rose-200/90 shadow-xs transition-all duration-300"
-          >
+        <div
+          className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-rose-50/60 via-white to-white p-4 border border-rose-200/90 shadow-xs transition-all duration-300"
+        >
             <div className="absolute -right-6 -top-6 w-20 h-20 bg-rose-500/10 rounded-full blur-2xl group-hover:bg-rose-500/20 transition-all"></div>
             <div className="flex items-center justify-between mb-2.5 relative z-10">
               <span className="text-[11px] font-extrabold text-rose-800 uppercase tracking-wider">
@@ -304,7 +305,6 @@ export const MonitoringDashboard: React.FC<MonitoringDashboardProps> = ({
               <span className="font-bold text-rose-600">Revisi</span>
             </div>
           </div>
-        )}
 
         <div
           className="group relative overflow-hidden rounded-2xl bg-gradient-to-br from-orange-50/60 via-white to-white p-4 border border-orange-200/90 shadow-xs transition-all duration-300"
@@ -393,12 +393,12 @@ export const MonitoringDashboard: React.FC<MonitoringDashboardProps> = ({
             <div className="flex-1 flex flex-col justify-between pt-4">
               {(() => {
                 const stages = [
-                  { label: "Draft", value: draftCount, color: "#64748b", desc: "Berkas konsep awal PPK" },
+                  ...(currentUser?.role !== "biro_01" && currentUser?.role !== "delegate"
+                    ? [{ label: "Draft", value: draftCount, color: "#64748b", desc: "Berkas konsep awal PPK" }]
+                    : []),
                   { label: "Submit", value: submitCount, color: "#f59e0b", desc: "Menunggu pemeriksaan berkas" },
                   { label: "Review", value: reviewCount, color: "#3b82f6", desc: "Sedang diuji oleh Biro 01" },
-                  ...(currentUser?.role !== "biro_01" && currentUser?.role !== "delegate"
-                    ? [{ label: "Ditolak", value: rejectedCount, color: "#f43f5e", desc: "Dikembalikan untuk revisi PPK" }]
-                    : []),
+                  { label: "Ditolak", value: rejectedCount, color: "#f43f5e", desc: "Dikembalikan untuk revisi PPK" },
                   { label: "Ulang", value: resubmittedCount, color: "#f97316", desc: "Pasca revisi / perbaikan PPK" },
                   { label: "Selesai", value: approvedCount, color: "#10b981", desc: "Lolos verifikasi lengkap & valid" },
                 ];
@@ -643,27 +643,29 @@ export const MonitoringDashboard: React.FC<MonitoringDashboardProps> = ({
 
             {/* List Ringkasan Nominal Sesuai Timeline Status */}
             <div className="space-y-2 mt-3.5">
-              {/* 1. Nilai Draft Dokumen */}
-              <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
-                <div className="flex items-center gap-2.5">
-                  <div className="h-7 w-7 rounded-lg bg-slate-600 text-white flex items-center justify-center shadow-xs">
-                    <FileText className="h-3.5 w-3.5" />
-                  </div>
-                  <div>
-                    <div className="text-xs font-extrabold text-slate-900">
-                      Draft Dokumen
+              {/* 1. Nilai Draft Dokumen - Disembunyikan untuk role biro_01 & delegate */}
+              {currentUser?.role !== "biro_01" && currentUser?.role !== "delegate" && (
+                <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                  <div className="flex items-center gap-2.5">
+                    <div className="h-7 w-7 rounded-lg bg-slate-600 text-white flex items-center justify-center shadow-xs">
+                      <FileText className="h-3.5 w-3.5" />
                     </div>
-                    <div className="text-[10px] text-slate-500 font-medium">
-                      {draftCount} berkas
+                    <div>
+                      <div className="text-xs font-extrabold text-slate-900">
+                        Draft Dokumen
+                      </div>
+                      <div className="text-[10px] text-slate-500 font-medium">
+                        {draftCount} berkas
+                      </div>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-xs font-black text-slate-800">
+                      Rp {totalNilaiDraft.toLocaleString("id-ID")}
                     </div>
                   </div>
                 </div>
-                <div className="text-right">
-                  <div className="text-xs font-black text-slate-800">
-                    Rp {totalNilaiDraft.toLocaleString("id-ID")}
-                  </div>
-                </div>
-              </div>
+              )}
 
               {/* 2. Nilai Submit Dokumen */}
               <div className="flex items-center justify-between p-2.5 rounded-xl bg-amber-50/60 border border-amber-200/80">
@@ -709,29 +711,27 @@ export const MonitoringDashboard: React.FC<MonitoringDashboardProps> = ({
                 </div>
               </div>
 
-              {/* 4. Nilai Ditolak - Disembunyikan untuk role biro_01 & delegate */}
-              {currentUser?.role !== "biro_01" && currentUser?.role !== "delegate" && (
-                <div className="flex items-center justify-between p-2.5 rounded-xl bg-rose-50/60 border border-rose-200/80">
-                  <div className="flex items-center gap-2.5">
-                    <div className="h-7 w-7 rounded-lg bg-rose-500 text-white flex items-center justify-center shadow-xs">
-                      <AlertTriangle className="h-3.5 w-3.5" />
-                    </div>
-                    <div>
-                      <div className="text-xs font-extrabold text-rose-950">
-                        Ditolak
-                      </div>
-                      <div className="text-[10px] text-rose-700 font-medium">
-                        {rejectedCount} berkas
-                      </div>
-                    </div>
+              {/* 4. Nilai Ditolak */}
+              <div className="flex items-center justify-between p-2.5 rounded-xl bg-rose-50/60 border border-rose-200/80">
+                <div className="flex items-center gap-2.5">
+                  <div className="h-7 w-7 rounded-lg bg-rose-500 text-white flex items-center justify-center shadow-xs">
+                    <AlertTriangle className="h-3.5 w-3.5" />
                   </div>
-                  <div className="text-right">
-                    <div className="text-xs font-black text-rose-700">
-                      Rp {totalNilaiDitolak.toLocaleString("id-ID")}
+                  <div>
+                    <div className="text-xs font-extrabold text-rose-950">
+                      Ditolak
+                    </div>
+                    <div className="text-[10px] text-rose-700 font-medium">
+                      {rejectedCount} berkas
                     </div>
                   </div>
                 </div>
-              )}
+                <div className="text-right">
+                  <div className="text-xs font-black text-rose-700">
+                    Rp {totalNilaiDitolak.toLocaleString("id-ID")}
+                  </div>
+                </div>
+              </div>
 
               {/* 5. Nilai Pengajuan Ulang */}
               <div className="flex items-center justify-between p-2.5 rounded-xl bg-orange-50/60 border border-orange-200/80">

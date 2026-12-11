@@ -183,7 +183,7 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
         .filter((doc) => {
           if (
             (currentUser?.role === "biro_01" || currentUser?.role === "delegate") &&
-            (doc.status === "dikembalikan" || doc.status === "ditolak" || doc.status === "draft")
+            doc.status === "draft"
           ) {
             removedCount++;
             return false;
@@ -412,7 +412,7 @@ export const SupportingDocumentList: React.FC<SupportingDocumentListProps> = ({
                   {currentUser?.role === "ppk" && <option value="draft">Draft</option>}
                   <option value="submit_dokumen">Submit Dokumen</option>
                   <option value="review">Review</option>
-                  {currentUser?.role === "ppk" && <option value="dikembalikan">Ditolak</option>}
+                  <option value="dikembalikan">Ditolak</option>
                   <option value="menunggu_verifikasi_ulang">Pengajuan Ulang</option>
                   <option value="lengkap_valid">Disetujui</option>
                 </select>

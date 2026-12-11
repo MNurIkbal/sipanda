@@ -606,7 +606,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
               </button>
             </form>
 
-            <div className="mt-3 flex justify-center">
+            <div className="mt-3 flex justify-start">
               <a
                 href={MANUAL_BOOK_PDF_URL}
                 target="_blank"

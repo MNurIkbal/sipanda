@@ -113,6 +113,44 @@ html.dark [class*="bg-slate-100/"] {
   background-color: #0f172a !important;
 }
 
+/* Pertahankan warna badge status saat Dark Mode */
+html.dark span[class*="rounded"].bg-blue-50,
+html.dark span[class*="rounded"].bg-blue-100 {
+  background-color: rgba(59, 130, 246, 0.22) !important;
+  border-color: rgba(59, 130, 246, 0.45) !important;
+}
+html.dark span[class*="rounded"].bg-emerald-50,
+html.dark span[class*="rounded"].bg-emerald-100,
+html.dark span[class*="rounded"].bg-green-50,
+html.dark span[class*="rounded"].bg-green-100 {
+  background-color: rgba(16, 185, 129, 0.22) !important;
+  border-color: rgba(16, 185, 129, 0.45) !important;
+}
+html.dark span[class*="rounded"].bg-rose-50,
+html.dark span[class*="rounded"].bg-rose-100,
+html.dark span[class*="rounded"].bg-red-50,
+html.dark span[class*="rounded"].bg-red-100 {
+  background-color: rgba(244, 63, 94, 0.22) !important;
+  border-color: rgba(244, 63, 94, 0.45) !important;
+}
+html.dark span[class*="rounded"].bg-amber-50,
+html.dark span[class*="rounded"].bg-amber-100,
+html.dark span[class*="rounded"].bg-orange-50,
+html.dark span[class*="rounded"].bg-orange-100 {
+  background-color: rgba(245, 158, 11, 0.22) !important;
+  border-color: rgba(245, 158, 11, 0.45) !important;
+}
+html.dark span[class*="rounded"].bg-indigo-50,
+html.dark span[class*="rounded"].bg-indigo-100 {
+  background-color: rgba(99, 102, 241, 0.22) !important;
+  border-color: rgba(99, 102, 241, 0.45) !important;
+}
+html.dark span[class*="rounded"].bg-slate-50,
+html.dark span[class*="rounded"].bg-slate-100 {
+  background-color: rgba(100, 116, 139, 0.28) !important;
+  border-color: rgba(148, 163, 184, 0.4) !important;
+}
+
 html.dark [class*="text-slate-"],
 html.dark [class*="text-gray-"],
 html.dark [class*="text-amber-"],

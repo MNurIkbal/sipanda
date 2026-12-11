@@ -12,10 +12,12 @@ import {
   Clock,
   UserCheck,
   ShieldCheck,
+  Calendar,
 } from "lucide-react";
 import { AuditTrail } from "@/types/sipandu.types";
 import { formatDateTimeID } from "@/lib/dateFormat";
 import { sipanduApi } from "@/services/api.service";
+import { DatePicker } from "@/components/ui/DatePicker";
 
 interface AuditTrailListProps {
   logs?: AuditTrail[];
@@ -26,9 +28,20 @@ export const AuditTrailList: React.FC<AuditTrailListProps> = ({ logs: initialLog
   const [totalLogs, setTotalLogs] = useState(initialLogs.length);
   const [loading, setLoading] = useState(false);
 
-  // Parameter Search, Page, Size
+  // Ambil tanggal hari ini dalam format YYYY-MM-DD (waktu lokal)
+  const getTodayIso = () => {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, "0");
+    const d = String(now.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  };
+
+  // Parameter Search, Filter Tanggal (default: hari ini), Page, Size
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [startDate, setStartDate] = useState(getTodayIso());
+  const [endDate, setEndDate] = useState(getTodayIso());
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
 
@@ -47,6 +60,8 @@ export const AuditTrailList: React.FC<AuditTrailListProps> = ({ logs: initialLog
       setLoading(true);
       const res = await sipanduApi.getAuditTrail({
         search: debouncedSearch,
+        start_date: startDate || undefined,
+        end_date: endDate || undefined,
         page,
         limit,
       });
@@ -69,7 +84,7 @@ export const AuditTrailList: React.FC<AuditTrailListProps> = ({ logs: initialLog
 
   useEffect(() => {
     fetchAuditLogs();
-  }, [debouncedSearch, page, limit]);
+  }, [debouncedSearch, startDate, endDate, page, limit]);
 
   // Formatter Aksi Log ke Bahasa Indonesia tanpa underscore
   const formatActionName = (action: string, newStatus?: string | null) => {
@@ -203,46 +218,77 @@ export const AuditTrailList: React.FC<AuditTrailListProps> = ({ logs: initialLog
 
       {/* CARD UTAMA: Search bar, Limit, dan Tabel Data */}
       <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
-        {/* Search Bar & Size Selector Header */}
-        <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-50/70">
-          <div className="relative flex-1 max-w-md">
-            <Search className="h-4 w-4 absolute left-3.5 top-3 text-slate-500" />
-            <input
-              type="text"
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Cari waktu, nama user, aksi, nomor surat, atau keterangan..."
-              className="w-full pl-10 pr-9 py-2 text-sm rounded-xl bg-white border border-slate-300 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/10 font-semibold transition shadow-2xs"
-            />
-            {searchInput && (
-              <button
-                type="button"
-                onClick={() => setSearchInput("")}
-                className="absolute right-3 top-2.5 p-0.5 rounded-md text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition"
-                title="Hapus pencarian"
+        {/* Search Bar, Size Selector & Filter Periode */}
+        <div className="p-4 border-b border-slate-200 flex flex-col gap-3 bg-slate-50/70">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="relative flex-1 max-w-md">
+              <Search className="h-4 w-4 absolute left-3.5 top-3 text-slate-500" />
+              <input
+                type="text"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="Cari waktu, nama user, aksi, nomor surat, atau keterangan..."
+                className="w-full pl-10 pr-9 py-2 text-sm rounded-xl bg-white border border-slate-300 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/10 font-semibold transition shadow-2xs"
+              />
+              {searchInput && (
+                <button
+                  type="button"
+                  onClick={() => setSearchInput("")}
+                  className="absolute right-3 top-2.5 p-0.5 rounded-md text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition"
+                  title="Hapus pencarian"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+
+            {/* Size / Limit Selector */}
+            <div className="flex items-center gap-2 text-xs font-bold text-slate-700">
+              <span className="hidden sm:inline text-slate-600 font-semibold">Tampilkan:</span>
+              <select
+                aria-label="Jumlah Log Per Halaman"
+                value={limit}
+                onChange={(e) => {
+                  setLimit(Number(e.target.value));
+                  setPage(1);
+                }}
+                className="px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold text-slate-800 outline-none cursor-pointer hover:bg-slate-50 transition shadow-2xs"
               >
-                <X className="h-4 w-4" />
-              </button>
-            )}
+                <option value={5}>5 baris</option>
+                <option value={10}>10 baris</option>
+                <option value={20}>20 baris</option>
+                <option value={50}>50 baris</option>
+              </select>
+            </div>
           </div>
 
-          {/* Size / Limit Selector */}
-          <div className="flex items-center gap-2 text-xs font-bold text-slate-700">
-            <span className="hidden sm:inline text-slate-600 font-semibold">Tampilkan:</span>
-            <select
-              aria-label="Jumlah Log Per Halaman"
-              value={limit}
-              onChange={(e) => {
-                setLimit(Number(e.target.value));
-                setPage(1);
-              }}
-              className="px-3 py-2 rounded-xl border border-slate-300 bg-white font-bold text-slate-800 outline-none cursor-pointer hover:bg-slate-50 transition shadow-2xs"
-            >
-              <option value={5}>5 baris</option>
-              <option value={10}>10 baris</option>
-              <option value={20}>20 baris</option>
-              <option value={50}>50 baris</option>
-            </select>
+          {/* Filter Tanggal Mulai & Akhir */}
+          <div className="pt-3 border-t border-slate-200/80 flex flex-wrap items-center gap-2.5 text-xs font-bold text-slate-700">
+            <span className="inline-flex items-center gap-1.5 text-slate-700 font-bold">
+              <Calendar className="h-4 w-4 text-blue-600" />
+              Filter Periode:
+            </span>
+            <div className="w-52">
+              <DatePicker
+                value={startDate}
+                onChange={(val) => {
+                  setStartDate(val);
+                  setPage(1);
+                }}
+                placeholder="Tanggal mulai..."
+              />
+            </div>
+            <span className="text-slate-400">-</span>
+            <div className="w-52">
+              <DatePicker
+                value={endDate}
+                onChange={(val) => {
+                  setEndDate(val);
+                  setPage(1);
+                }}
+                placeholder="Tanggal akhir..."
+              />
+            </div>
           </div>
         </div>
 

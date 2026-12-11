@@ -20,9 +20,8 @@ class DocumentRepository {
 
     // Filter khusus Biro 01 & Delegate:
     // Biro 01 & Delegate TIDAK BOLEH melihat dokumen yang masih berstatus 'draft'
-    // dan dokumen yang ditolak/dikembalikan ('dikembalikan' / 'ditolak')
     if (user_role === 'biro_01' || user_role === 'delegate') {
-      baseWhere += ` AND d.status NOT IN ('draft', 'dikembalikan', 'ditolak')`;
+      baseWhere += ` AND d.status NOT IN ('draft')`;
     }
 
     if (status && status !== 'ALL') {
