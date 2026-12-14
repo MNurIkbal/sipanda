@@ -247,7 +247,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({
           email: form.email,
           full_name: form.full_name,
           role: form.role,
-          delegate_for_user_id: form.role === "delegate" ? form.delegate_for_user_id : null,
+          delegate_for_user_id: form.role === "delegate" ? (form.delegate_for_user_id || null) : null,
           nip: form.nip,
           unit_kerja: form.unit_kerja,
           phone: form.phone,
@@ -735,7 +735,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({
                     </label>
                     <select
                       aria-label="Pilih Role Pengguna"
-                      disabled={form.role !== "delegate"}
+                      disabled={Boolean(editingUserId)}
                       value={form.role}
                       onChange={(e) => {
                         const newRole = e.target.value;
@@ -747,7 +747,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({
                         if (fieldErrors.role) setFieldErrors({ ...fieldErrors, role: undefined });
                       }}
                       className={`w-full px-3.5 py-2.5 rounded-xl border font-bold transition ${
-                        form.role !== "delegate"
+                        editingUserId
                           ? "bg-slate-100 text-slate-500 cursor-not-allowed border-slate-200"
                           : "bg-white text-slate-700 cursor-pointer"
                       } ${
@@ -775,7 +775,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({
                   <div className="pt-3 border-t border-slate-100 animate-in fade-in duration-150">
                     <SelectSearch
                       label="Pilih Akun yang didelegasikan"
-                      required
+                      required={!editingUserId}
                       placeholder="Pilih akun Biro 01..."
                       searchPlaceholder="Cari nama atau email akun Biro 01..."
                       value={String(form.delegate_for_user_id || "")}
@@ -786,7 +786,17 @@ export const UserManagement: React.FC<UserManagementProps> = ({
                         }
                       }}
                       error={fieldErrors.delegate_for_user_id}
-                      options={biroUsers.map((bu): SelectSearchOption => {
+                      options={[
+                        ...(editingUserId
+                          ? [
+                              {
+                                value: "",
+                                label: "-- Kosongkan (Nonaktifkan Login Delegate) --",
+                                description: "Cabut delegasi akun Biro 01 agar user tidak dapat login",
+                              },
+                            ]
+                          : []),
+                        ...biroUsers.map((bu): SelectSearchOption => {
                         const alreadyDelegatedUser = users.find(
                           (u) =>
                             u.role === "delegate" &&
@@ -803,7 +813,7 @@ export const UserManagement: React.FC<UserManagementProps> = ({
                           badge: alreadyDelegatedUser ? "Sudah Ada Delegate" : undefined,
                           badgeColor: alreadyDelegatedUser ? "amber" : undefined,
                         };
-                      })}
+                      })]}
                     />
                   </div>
                 )}

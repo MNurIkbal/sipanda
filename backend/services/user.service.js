@@ -73,6 +73,12 @@ class UserService {
       });
     }
 
+    if (user.role === 'delegate' && !user.delegate_for_user_id) {
+      throw new Error(
+        'Akun Delegate belum memiliki akun Biro 01 yang didelegasikan. Silakan hubungi Administrator.'
+      );
+    }
+
     return {
       user: user.toSafeObject(),
       token: ssoData.access_token,
@@ -240,20 +246,25 @@ class UserService {
     let delegate_for_user_id = user.delegate_for_user_id;
 
     if (targetRole === 'delegate') {
-      const selectedDelegateFor = userData.delegate_for_user_id || user.delegate_for_user_id;
+      const hasExplicitEmpty =
+        userData.delegate_for_user_id === null || userData.delegate_for_user_id === '';
+      const selectedDelegateFor = hasExplicitEmpty
+        ? null
+        : userData.delegate_for_user_id || user.delegate_for_user_id;
+
       if (!selectedDelegateFor) {
-        throw new Error('Untuk role Delegate, akun Biro 01 yang didelegasikan wajib dipilih!');
-      }
+        delegate_for_user_id = null;
+      } else {
+        delegate_for_user_id = parseInt(selectedDelegateFor, 10);
+        const targetBiro = await userRepository.findById(delegate_for_user_id);
+        if (!targetBiro || targetBiro.role !== 'biro_01') {
+          throw new Error('Akun yang didelegasikan harus merupakan pengguna dengan role Biro 01!');
+        }
 
-      delegate_for_user_id = parseInt(selectedDelegateFor, 10);
-      const targetBiro = await userRepository.findById(delegate_for_user_id);
-      if (!targetBiro || targetBiro.role !== 'biro_01') {
-        throw new Error('Akun yang didelegasikan harus merupakan pengguna dengan role Biro 01!');
-      }
-
-      const existingDelegate = await userRepository.findDelegateByBiro01Id(delegate_for_user_id);
-      if (existingDelegate && existingDelegate.id !== parseInt(id, 10)) {
-        throw new Error(`Akun Biro 01 "${targetBiro.full_name}" sudah memiliki akun delegate (${existingDelegate.full_name}). 1 akun Biro 01 hanya boleh memiliki 1 akun delegate!`);
+        const existingDelegate = await userRepository.findDelegateByBiro01Id(delegate_for_user_id);
+        if (existingDelegate && existingDelegate.id !== parseInt(id, 10)) {
+          throw new Error(`Akun Biro 01 "${targetBiro.full_name}" sudah memiliki akun delegate (${existingDelegate.full_name}). 1 akun Biro 01 hanya boleh memiliki 1 akun delegate!`);
+        }
       }
     } else {
       delegate_for_user_id = null;

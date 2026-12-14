@@ -83,13 +83,8 @@ export const userValidationSchema = {
     return null;
   },
 
-  // Aturan Validasi Delegate For User (wajib jika role == delegate)
-  validateDelegateFor: (role: string, delegateForId?: number | string | null): string | null => {
-    if (role === "delegate") {
-      if (!delegateForId || String(delegateForId).trim() === "") {
-        return "Pengguna Biro 01 yang didelegasikan wajib dipilih!";
-      }
-    }
+  // Aturan Validasi Delegate For User (opsional: boleh dikosongkan untuk menonaktifkan login delegate)
+  validateDelegateFor: (_role: string, _delegateForId?: number | string | null): string | null => {
     return null;
   },
 
