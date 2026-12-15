@@ -214,7 +214,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen = false, onMobileCl
           >
             <div className="h-10 w-10 sm:h-11 sm:w-11 rounded-xl bg-white/10 backdrop-blur-md border border-white/20 p-1 flex items-center justify-center shrink-0 shadow-md group-hover:scale-105 transition-all duration-200 overflow-hidden">
               <Image
-                src="/logo-sipanda.png"
+                src="/icon_app.svg"
                 alt="Logo SIPANDA"
                 width={44}
                 height={44}

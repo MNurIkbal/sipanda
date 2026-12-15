@@ -447,7 +447,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLoginSuccess }) => {
             <div className="flex items-center gap-3.5 mb-8">
               <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl bg-white border border-slate-200/90 shadow-md p-1.5 flex items-center justify-center shrink-0 overflow-hidden">
                 <Image
-                  src="/logo-sipanda.png"
+                  src="/icon_app.svg"
                   alt="Logo SIPANDA"
                   width={80}
                   height={80}

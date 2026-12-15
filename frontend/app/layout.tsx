@@ -4,6 +4,11 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "SIPANDA - Sarana Pendukung Operasional Monitoring, Pengendalian, Kepatuhan & Tata Kelola Pembayaran",
   description: "Sarana Pendukung Operasional Monitoring, Pengendalian, Kepatuhan & Tata Kelola Pembayaran",
+  icons: {
+    icon: "/icon_app.svg",
+    shortcut: "/icon_app.svg",
+    apple: "/icon_app.svg",
+  },
 };
 
 import { SipanduProvider } from "@/context/SipanduContext";

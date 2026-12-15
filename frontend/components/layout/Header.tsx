@@ -174,7 +174,7 @@ export const Header: React.FC<HeaderProps> = ({
             <div className="md:hidden flex items-center gap-2">
               <div className="h-8 w-8 rounded-lg bg-white border border-slate-200 p-0.5 flex items-center justify-center shrink-0 shadow-xs overflow-hidden">
                 <Image
-                  src="/logo-sipanda.png"
+                  src="/icon_app.svg"
                   alt="Logo SIPANDA"
                   width={32}
                   height={32}
