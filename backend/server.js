@@ -13,6 +13,7 @@ const monitoringRoutes = require('./routes/monitoring.routes');
 const masterRoutes = require('./routes/master.routes');
 
 const app = express();
+app.set('trust proxy', 1);
 
 // Middlewares
 const allowedOrigins = [
