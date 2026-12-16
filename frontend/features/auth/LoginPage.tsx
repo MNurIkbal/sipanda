@@ -22,9 +22,7 @@ interface LoginPageProps {
   onLoginSuccess: (user: UserType, token: string) => void;
 }
 
-// TODO: Ganti dengan link dokumen Manual Book PDF resmi
-const MANUAL_BOOK_PDF_URL =
-  "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf";
+const MANUAL_BOOK_PDF_URL = "/SIPANDA_MANUAL%20BOOK.pdf";
 
 const LIGHT_SLIDES = [
   {
